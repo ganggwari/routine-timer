@@ -1,0 +1,98 @@
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme inline {
+  --font-sans: 'Pretendard Variable', Pretendard, 'Noto Sans KR', -apple-system, 'Segoe UI', system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/*
+  팔레트 (Color Hunt): #FAFAFA 화이트 · #E1EEFF 연한 하늘 · #C2CFD8 회청 · #543A3A 진갈색
+  대기 = 화이트 바탕 / 작업 중 = 진갈색 바탕(밝은 글자) / 휴식 = 연한 하늘 바탕.
+  시트·다이얼로그는 항상 `.surface-light`(화이트)로 고정.
+*/
+:root,
+.idle,
+.surface-light {
+  --radius: 0.75rem;
+  --background: #FAFAFA;
+  --foreground: #543A3A;
+  --card: #E1EEFF;
+  --card-foreground: #543A3A;
+  --popover: #3A2727;
+  --popover-foreground: #FAFAFA;
+  --primary: #543A3A;
+  --primary-foreground: #FAFAFA;
+  --secondary: #C2CFD8;
+  --secondary-foreground: #543A3A;
+  --muted: #EDF2F6;
+  --muted-foreground: #7A6666;
+  --accent: #E1EEFF;
+  --accent-foreground: #543A3A;
+  --destructive: #B42318;
+  --border: rgb(84 58 58 / 0.18);
+  --input: rgb(84 58 58 / 0.35);
+  --ring: #543A3A;
+}
+.work {
+  --background: #543A3A;
+  --foreground: #FAFAFA;
+  --card: rgb(250 250 250 / 0.12);
+  --card-foreground: #FAFAFA;
+  --primary: #E1EEFF;
+  --primary-foreground: #543A3A;
+  --secondary: #C2CFD8;
+  --muted: rgb(250 250 250 / 0.12);
+  --muted-foreground: #C2CFD8;
+  --accent: rgb(250 250 250 / 0.14);
+  --accent-foreground: #FAFAFA;
+  --border: rgb(250 250 250 / 0.25);
+  --input: rgb(250 250 250 / 0.4);
+  --ring: #E1EEFF;
+}
+.break {
+  --background: #E1EEFF;
+  --foreground: #543A3A;
+  --card: rgb(255 255 255 / 0.65);
+  --muted: rgb(255 255 255 / 0.5);
+  --muted-foreground: #6E5A5A;
+  --accent: rgb(255 255 255 / 0.55);
+  --border: rgb(84 58 58 / 0.2);
+  --input: rgb(84 58 58 / 0.36);
+}
+.surface-light {
+  color: var(--foreground);
+  background-color: var(--background);
+}
+
+@layer base {
+  * { @apply border-border; }
+  html, body, #root { min-height: 100dvh; }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    transition: background-color .4s, color .4s;
+  }
+  button { cursor: pointer; }
+}

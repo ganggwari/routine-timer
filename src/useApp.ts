@@ -1,0 +1,216 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { advance, currentItem, isRunning, newWork } from '@/lib/engine'
+import { askNotifyPermission, notify, wake } from '@/lib/notify'
+import { buildPlan, dateStr, parseRoutine, reflowTimes, SAMPLE_CSV, uid } from '@/lib/routine'
+import { hasPermission, loadLogHandle, logFileSupported, pickLogFile, sessionsCsv, writeLog, type LogHandle } from '@/lib/logfile'
+import { K, load, rawDel, rawGet, rawSet, save } from '@/lib/storage'
+import type { Core, Item, Plan, RoutineRow, Session, Timer } from '@/lib/types'
+
+// true면 처음엔 데모 속도(작업 10초 / 휴식 5초). 기록 화면 설정에서 켜고 끌 수 있음
+const DEFAULT_DEMO = false
+
+export type View = 'main' | 'schedule' | 'history'
+export type ItemData = { title: string; start: string; end: string; planned: number }
+
+const readDemo = () => { const v = rawGet(K.demo); return v === null ? DEFAULT_DEMO : v === '1' }
+
+async function readTemplate(force: boolean): Promise<{ rows: RoutineRow[]; src: string }> {
+  const imported = rawGet(K.imp)
+  let text: string | null = null
+  let src = ''
+  if (imported && !force) { text = imported; src = '가져온 파일' }
+  else {
+    try {
+      const r = await fetch(import.meta.env.BASE_URL + 'routine.csv', { cache: 'no-store' })
+      if (r.ok) { text = await r.text(); src = 'routine.csv'; if (force) rawDel(K.imp) }
+    } catch { /* 파일을 못 읽으면 아래에서 대체 */ }
+  }
+  if (text === null) {
+    if (imported) { text = imported; src = '가져온 파일' }
+    else { text = SAMPLE_CSV; src = '내장 샘플 (routine.csv를 찾지 못했어요)' }
+  }
+  return { rows: parseRoutine(text), src }
+}
+
+export function useApp() {
+  const [demo, setDemoState] = useState(readDemo)
+  const demoRef = useRef(demo)
+  demoRef.current = demo
+  const workMs = () => (demoRef.current ? 10 : 50 * 60) * 1000
+  const breakMs = () => (demoRef.current ? 5 : 10 * 60) * 1000
+
+  const [template, setTemplate] = useState<{ rows: RoutineRow[]; src: string }>({ rows: [], src: '' })
+  const templateRef = useRef(template)
+  templateRef.current = template
+
+  const [core, setCoreState] = useState<Core>(() => ({
+    plan: load<Plan>(K.plan, { date: '', items: [] }),
+    timer: load<Timer | null>(K.timer, null),
+    sessions: load<Session[]>(K.sessions, []),
+  }))
+  const coreRef = useRef(core)
+  const [now, setNow] = useState(Date.now())
+  const [view, setView] = useState<View>('main')
+  const [ready, setReady] = useState(false)
+  const logRef = useRef<LogHandle | null>(null)
+  const [logFile, setLogFile] = useState<{ name: string; ok: boolean } | null>(null)
+  const [sheet, setSheet] = useState<{ editId?: string } | null>(null)
+
+  // 연결해 둔 CSV 파일에 기록 덮어쓰기 (세션이 끝날 때, 앱이 가려질 때)
+  const flushLog = async () => {
+    const h = logRef.current
+    if (!h) return
+    const ok = (await hasPermission(h)) && (await writeLog(h, coreRef.current.sessions))
+    setLogFile((v) => (v && v.ok !== ok ? { ...v, ok } : v))
+  }
+
+  const commit = useCallback((next: Core) => {
+    const prev = coreRef.current
+    coreRef.current = next
+    setCoreState(next)
+    if (next.plan !== prev.plan) save(K.plan, next.plan)
+    if (next.timer !== prev.timer) save(K.timer, next.timer)
+    if (next.sessions !== prev.sessions) {
+      save(K.sessions, next.sessions)
+      void flushLog()
+    }
+  }, [])
+
+  const sync = useCallback(() => {
+    const t = Date.now()
+    let c = coreRef.current
+    const today = dateStr(t)
+    if (templateRef.current.src && c.plan.date !== today) c = { ...c, plan: buildPlan(templateRef.current.rows, today, null) }
+    const r = advance(c, t, workMs(), breakMs())
+    c = r.core
+    if (c !== coreRef.current) commit(c)
+    r.events.forEach(notify)
+    setNow(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [commit])
+
+  // 처음 시작: 루틴 파일 읽고 오늘 계획 만들기
+  useEffect(() => {
+    let alive = true
+    void readTemplate(false).then((tpl) => {
+      if (!alive) return
+      setTemplate(tpl)
+      templateRef.current = tpl
+      const today = dateStr(Date.now())
+      const c = coreRef.current
+      if (c.plan.date !== today) commit({ ...c, plan: buildPlan(tpl.rows, today, null) })
+      setReady(true)
+      sync()
+      if (isRunning(coreRef.current.timer)) void wake(true)
+    })
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (!logFileSupported()) return
+    void loadLogHandle().then(async (h) => {
+      if (!h) return
+      logRef.current = h
+      setLogFile({ name: h.name, ok: await hasPermission(h) })
+    })
+  }, [])
+
+  useEffect(() => {
+    const id = setInterval(sync, 1000)
+    const vis = () => { if (document.visibilityState === 'hidden') void flushLog(); if (document.visibilityState === 'visible') { sync(); if (isRunning(coreRef.current.timer)) void wake(true) } }
+    document.addEventListener('visibilitychange', vis)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', vis) }
+  }, [sync])
+
+  // 화면 색: 대기/작업/휴식
+  const mode = core.timer ? core.timer.mode : 'idle'
+  useEffect(() => {
+    document.documentElement.className = mode
+    // 상단 상태바 색을 화면 색에 맞춤
+    const bg = { idle: '#FAFAFA', work: '#543A3A', break: '#E1EEFF' }[mode]
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg)
+  }, [mode])
+
+  const withCore = (f: (c: Core) => Core) => commit(f(coreRef.current))
+  const setPlanItems = (f: (items: Item[]) => Item[]) =>
+    withCore((c) => ({ ...c, plan: { ...c.plan, items: f(c.plan.items) } }))
+
+  const actions = useMemo(() => ({
+    start() {
+      askNotifyPermission()
+      const c = coreRef.current
+      const t = Date.now()
+      let timer = c.timer
+      if (!timer) timer = newWork(c.plan, t, workMs())
+      else if (timer.paused) timer = { ...timer, endAt: t + (timer.remainMs ?? 0), paused: false, remainMs: null }
+      commit({ ...c, timer })
+      void wake(true)
+      setNow(t)
+    },
+    pause() {
+      const c = coreRef.current
+      if (!isRunning(c.timer)) return
+      commit({ ...c, timer: { ...c.timer, remainMs: Math.max(0, c.timer.endAt - Date.now()), paused: true } })
+      void wake(false)
+    },
+    reset() { withCore((c) => ({ ...c, timer: null })); void wake(false) },
+    saveItem(data: ItemData, editId?: string) {
+      if (editId) setPlanItems((items) => items.map((i) => (i.id === editId ? { ...i, ...data, planned: Math.max(data.planned, i.done) } : i)))
+      else setPlanItems((items) => [...items, { id: uid(), done: 0, ...data }])
+    },
+    removeItem(id: string) { setPlanItems((items) => items.filter((i) => i.id !== id)) },
+    /** 드래그로 순서 바꾸기: 일정 길이는 두고 시간을 새 순서대로 다시 맞춘다 */
+    reorder(from: number, to: number) {
+      if (from === to) return
+      const before = coreRef.current.plan.items
+      const arr = before.slice()
+      const [m] = arr.splice(from, 1)
+      arr.splice(to, 0, m)
+      const [after, clamped] = reflowTimes(before, arr)
+      setPlanItems(() => after)
+      toast(clamped ? '순서를 바꿨어요. 자정을 넘는 시간은 23:59로 맞췄어요' : '순서를 바꾸고 시간을 다시 맞췄어요')
+    },
+    async reload() {
+      const tpl = await readTemplate(true)
+      setTemplate(tpl); templateRef.current = tpl
+      withCore((c) => ({ ...c, plan: buildPlan(tpl.rows, dateStr(Date.now()), c.plan) }))
+      toast(`루틴을 불러왔어요 · ${tpl.src}`)
+    },
+    async importFile(file: File) {
+      const text = await file.text()
+      if (!parseRoutine(text).length) { toast('읽을 수 있는 루틴이 없어요. 형식을 확인해 주세요.'); return }
+      rawSet(K.imp, text)
+      const tpl = await readTemplate(false)
+      setTemplate(tpl); templateRef.current = tpl
+      const plan = buildPlan(tpl.rows, dateStr(Date.now()), coreRef.current.plan)
+      withCore((c) => ({ ...c, plan }))
+      toast(`루틴을 가져왔어요 · 오늘 ${plan.items.length}개`)
+    },
+    setDemo(on: boolean) {
+      rawSet(K.demo, on ? '1' : '0'); demoRef.current = on; setDemoState(on)
+      toast(on ? '데모 속도로 바꿨어요' : '실제 속도(50분·10분)로 바꿨어요')
+    },
+    /** 기록 파일 연결(처음) 또는 권한 다시 허용 */
+    async connectLog() {
+      let h = logRef.current
+      if (!h || !(await hasPermission(h, true))) {
+        h = await pickLogFile()
+        if (!h) return
+        logRef.current = h
+      }
+      const ok = await writeLog(h, coreRef.current.sessions)
+      setLogFile({ name: h.name, ok })
+      toast(ok ? `기록을 ${h.name} 파일에 저장해요` : '파일에 쓰지 못했어요. 다시 연결해 주세요')
+    },
+    exportCsv() {
+      const url = URL.createObjectURL(new Blob([sessionsCsv(coreRef.current.sessions)], { type: 'text/csv;charset=utf-8' }))
+      const a = document.createElement('a'); a.href = url; a.download = 'routine-log.csv'
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
+    },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [commit])
+
+  return { logFile, logSupported: logFileSupported(), core, now, view, setView, ready, sheet, openSheet: (s: { editId?: string }) => setSheet(s), closeSheet: () => setSheet(null), demo, template, workMs: workMs(), breakMs: breakMs(), current: currentItem(core.plan), actions }
+}

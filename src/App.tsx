@@ -1,0 +1,19 @@
+import { ItemSheet } from '@/components/ItemSheet'
+import { Toaster } from '@/components/ui/sonner'
+import { HistoryView } from '@/views/HistoryView'
+import { MainView } from '@/views/MainView'
+import { ScheduleView } from '@/views/ScheduleView'
+import { useApp } from '@/useApp'
+
+export default function App() {
+  const app = useApp()
+  const editing = app.sheet?.editId ? app.core.plan.items.find((i) => i.id === app.sheet!.editId) ?? null : null
+
+  return (
+    <div className="mx-auto min-h-dvh max-w-[430px]">
+      {app.ready && (app.view === 'main' ? <MainView app={app} /> : app.view === 'schedule' ? <ScheduleView app={app} /> : <HistoryView app={app} />)}
+      <ItemSheet open={!!app.sheet} item={editing} onClose={app.closeSheet} onSave={app.actions.saveItem} onRemove={app.actions.removeItem} />
+      <Toaster position="bottom-center" toastOptions={{ classNames: { toast: '!text-sm' } }} />
+    </div>
+  )
+}
