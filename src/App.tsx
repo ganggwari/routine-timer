@@ -2,6 +2,7 @@ import { ItemSheet } from '@/components/ItemSheet'
 import { Toaster } from '@/components/ui/sonner'
 import { HistoryView } from '@/views/HistoryView'
 import { MainView } from '@/views/MainView'
+import { RoutineView } from '@/views/RoutineView'
 import { ScheduleView } from '@/views/ScheduleView'
 import { useApp } from '@/useApp'
 
@@ -11,7 +12,7 @@ export default function App() {
 
   return (
     <div className="mx-auto min-h-dvh max-w-[430px]">
-      {app.ready && (app.view === 'main' ? <MainView app={app} /> : app.view === 'schedule' ? <ScheduleView app={app} /> : <HistoryView app={app} />)}
+      {app.ready && (app.view === 'main' ? <MainView app={app} /> : app.view === 'schedule' ? <ScheduleView app={app} /> : app.view === 'routine' ? <RoutineView app={app} /> : <HistoryView app={app} />)}
       <ItemSheet open={!!app.sheet} item={editing} onClose={app.closeSheet} onSave={app.actions.saveItem} onRemove={app.actions.removeItem} />
       <Toaster position="bottom-center" toastOptions={{ classNames: { toast: '!text-sm' } }} />
     </div>

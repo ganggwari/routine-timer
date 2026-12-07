@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { advance, currentItem, isRunning, newWork } from '@/lib/engine'
 import { askNotifyPermission, notify, wake } from '@/lib/notify'
-import { buildPlan, dateStr, parseRoutine, reflowTimes, SAMPLE_CSV, uid } from '@/lib/routine'
+import { buildPlan, dateStr, parseRoutine, reflowTimes, routineCsv, SAMPLE_CSV, uid } from '@/lib/routine'
 import { hasPermission, loadLogHandle, logFileSupported, pickLogFile, sessionsCsv, writeLog, type LogHandle } from '@/lib/logfile'
 import { K, load, rawDel, rawGet, rawSet, save } from '@/lib/storage'
 import type { Core, Item, Plan, RoutineRow, Session, Timer } from '@/lib/types'
@@ -10,27 +10,28 @@ import type { Core, Item, Plan, RoutineRow, Session, Timer } from '@/lib/types'
 // true면 처음엔 데모 속도(작업 10초 / 휴식 5초). 기록 화면 설정에서 켜고 끌 수 있음
 const DEFAULT_DEMO = false
 
-export type View = 'main' | 'schedule' | 'history'
-export type ItemData = { title: string; start: string; end: string; planned: number }
+export type View = 'main' | 'schedule' | 'history' | 'routine'
+export type ItemData = { title: string; start: string; end: string; planned: number; days?: number[] }
+
+function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }))
+  const a = document.createElement('a'); a.href = url; a.download = name
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
+}
 
 const readDemo = () => { const v = rawGet(K.demo); return v === null ? DEFAULT_DEMO : v === '1' }
 
-async function readTemplate(force: boolean): Promise<{ rows: RoutineRow[]; src: string }> {
-  const imported = rawGet(K.imp)
-  let text: string | null = null
-  let src = ''
-  if (imported && !force) { text = imported; src = '가져온 파일' }
-  else {
+/** 처음 한 번만: 기본 루틴(배포된 routine.csv, 없으면 내장 샘플)을 앱에 저장해 둔다 */
+async function seedRoutine(): Promise<RoutineRow[]> {
+  const imported = rawGet(K.imp) // 예전 버전에서 가져온 파일이 있으면 그걸 우선
+  let text: string | null = imported
+  if (text === null) {
     try {
       const r = await fetch(import.meta.env.BASE_URL + 'routine.csv', { cache: 'no-store' })
-      if (r.ok) { text = await r.text(); src = 'routine.csv'; if (force) rawDel(K.imp) }
-    } catch { /* 파일을 못 읽으면 아래에서 대체 */ }
+      if (r.ok) text = await r.text()
+    } catch { /* 못 읽으면 내장 샘플 */ }
   }
-  if (text === null) {
-    if (imported) { text = imported; src = '가져온 파일' }
-    else { text = SAMPLE_CSV; src = '내장 샘플 (routine.csv를 찾지 못했어요)' }
-  }
-  return { rows: parseRoutine(text), src }
+  return parseRoutine(text ?? SAMPLE_CSV)
 }
 
 export function useApp() {
@@ -40,9 +41,14 @@ export function useApp() {
   const workMs = () => (demoRef.current ? 10 : 50 * 60) * 1000
   const breakMs = () => (demoRef.current ? 5 : 10 * 60) * 1000
 
-  const [template, setTemplate] = useState<{ rows: RoutineRow[]; src: string }>({ rows: [], src: '' })
-  const templateRef = useRef(template)
-  templateRef.current = template
+  // 요일별 루틴: 앱 안에 저장 (편집은 '요일별 루틴' 화면에서)
+  const [routine, setRoutineState] = useState<RoutineRow[]>(() => load<RoutineRow[]>(K.routine, []))
+  const routineRef = useRef(routine)
+  const routineLoaded = useRef(rawGet(K.routine) !== null)
+  const setRoutine = (rows: RoutineRow[]) => {
+    routineRef.current = rows; routineLoaded.current = true
+    setRoutineState(rows); save(K.routine, rows)
+  }
 
   const [core, setCoreState] = useState<Core>(() => ({
     plan: load<Plan>(K.plan, { date: '', items: [] }),
@@ -81,7 +87,7 @@ export function useApp() {
     const t = Date.now()
     let c = coreRef.current
     const today = dateStr(t)
-    if (templateRef.current.src && c.plan.date !== today) c = { ...c, plan: buildPlan(templateRef.current.rows, today, null) }
+    if (routineLoaded.current && c.plan.date !== today) c = { ...c, plan: buildPlan(routineRef.current, today, null) }
     const r = advance(c, t, workMs(), breakMs())
     c = r.core
     if (c !== coreRef.current) commit(c)
@@ -90,20 +96,18 @@ export function useApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [commit])
 
-  // 처음 시작: 루틴 파일 읽고 오늘 계획 만들기
+  // 처음 시작: 저장된 루틴이 없으면 기본 루틴을 넣고, 오늘 계획 만들기
   useEffect(() => {
     let alive = true
-    void readTemplate(false).then((tpl) => {
-      if (!alive) return
-      setTemplate(tpl)
-      templateRef.current = tpl
+    void (async () => {
+      if (!routineLoaded.current) { const rows = await seedRoutine(); if (!alive) return; setRoutine(rows) }
       const today = dateStr(Date.now())
       const c = coreRef.current
-      if (c.plan.date !== today) commit({ ...c, plan: buildPlan(tpl.rows, today, null) })
+      if (c.plan.date !== today) commit({ ...c, plan: buildPlan(routineRef.current, today, null) })
       setReady(true)
       sync()
       if (isRunning(coreRef.current.timer)) void wake(true)
-    })
+    })()
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -137,6 +141,11 @@ export function useApp() {
   const setPlanItems = (f: (items: Item[]) => Item[]) =>
     withCore((c) => ({ ...c, plan: { ...c.plan, items: f(c.plan.items) } }))
 
+  // 루틴을 오늘 스케줄에도 반영(끝낸 세션 수는 유지)
+  const applyToday = () => withCore((c) => ({ ...c, plan: buildPlan(routineRef.current, dateStr(Date.now()), c.plan) }))
+  const toastRoutine = (msg: string) =>
+    toast(msg + ' · 내일부터 적용돼요', { action: { label: '오늘에도 적용', onClick: () => { applyToday(); toast('오늘 스케줄에 반영했어요') } } })
+
   const actions = useMemo(() => ({
     start() {
       askNotifyPermission()
@@ -160,7 +169,16 @@ export function useApp() {
       if (editId) setPlanItems((items) => items.map((i) => (i.id === editId ? { ...i, ...data, planned: Math.max(data.planned, i.done) } : i)))
       else setPlanItems((items) => [...items, { id: uid(), done: 0, ...data }])
     },
-    removeItem(id: string) { setPlanItems((items) => items.filter((i) => i.id !== id)) },
+    removeItem(id: string) {
+      const items = coreRef.current.plan.items
+      const index = items.findIndex((i) => i.id === id)
+      if (index < 0) return
+      const gone = items[index]
+      setPlanItems((arr) => arr.filter((i) => i.id !== id))
+      toast('일정을 삭제했어요', {
+        action: { label: '되돌리기', onClick: () => setPlanItems((arr) => { const c = arr.slice(); c.splice(Math.min(index, c.length), 0, gone); return c }) },
+      })
+    },
     /** 드래그로 순서 바꾸기: 일정 길이는 두고 시간을 새 순서대로 다시 맞춘다 */
     reorder(from: number, to: number) {
       if (from === to) return
@@ -172,22 +190,31 @@ export function useApp() {
       setPlanItems(() => after)
       toast(clamped ? '순서를 바꿨어요. 자정을 넘는 시간은 23:59로 맞췄어요' : '순서를 바꾸고 시간을 다시 맞췄어요')
     },
-    async reload() {
-      const tpl = await readTemplate(true)
-      setTemplate(tpl); templateRef.current = tpl
-      withCore((c) => ({ ...c, plan: buildPlan(tpl.rows, dateStr(Date.now()), c.plan) }))
-      toast(`루틴을 불러왔어요 · ${tpl.src}`)
+    /** 요일별 루틴 저장/삭제: 내일부터 적용, 원하면 오늘에도 바로 적용 */
+    saveRoutineRow(d: ItemData, editId?: string) {
+      const days = d.days && d.days.length ? d.days : [new Date().getDay()]
+      const row = { title: d.title, start: d.start, end: d.end, planned: d.planned, days }
+      setRoutine(editId ? routineRef.current.map((r) => (r.id === editId ? { ...r, ...row } : r)) : [...routineRef.current, { id: uid(), ...row }])
+      toastRoutine('루틴을 저장했어요')
     },
-    async importFile(file: File) {
-      const text = await file.text()
-      if (!parseRoutine(text).length) { toast('읽을 수 있는 루틴이 없어요. 형식을 확인해 주세요.'); return }
-      rawSet(K.imp, text)
-      const tpl = await readTemplate(false)
-      setTemplate(tpl); templateRef.current = tpl
-      const plan = buildPlan(tpl.rows, dateStr(Date.now()), coreRef.current.plan)
-      withCore((c) => ({ ...c, plan }))
-      toast(`루틴을 가져왔어요 · 오늘 ${plan.items.length}개`)
+    removeRoutineRow(id: string) {
+      setRoutine(routineRef.current.filter((r) => r.id !== id))
+      toastRoutine('루틴에서 지웠어요')
     },
+    applyRoutineToday() { applyToday() },
+    async resetRoutine() {
+      rawDel(K.imp)
+      const rows = await seedRoutine()
+      setRoutine(rows); applyToday()
+      toast('기본 루틴으로 되돌렸어요')
+    },
+    async importRoutineFile(file: File) {
+      const rows = parseRoutine(await file.text())
+      if (!rows.length) { toast('읽을 수 있는 루틴이 없어요. 형식을 확인해 주세요.'); return }
+      setRoutine(rows); applyToday()
+      toast(`루틴 ${rows.length}개를 불러왔어요`)
+    },
+    exportRoutine() { download('routine.csv', routineCsv(routineRef.current)) },
     setDemo(on: boolean) {
       rawSet(K.demo, on ? '1' : '0'); demoRef.current = on; setDemoState(on)
       toast(on ? '데모 속도로 바꿨어요' : '실제 속도(50분·10분)로 바꿨어요')
@@ -204,13 +231,9 @@ export function useApp() {
       setLogFile({ name: h.name, ok })
       toast(ok ? `기록을 ${h.name} 파일에 저장해요` : '파일에 쓰지 못했어요. 다시 연결해 주세요')
     },
-    exportCsv() {
-      const url = URL.createObjectURL(new Blob([sessionsCsv(coreRef.current.sessions)], { type: 'text/csv;charset=utf-8' }))
-      const a = document.createElement('a'); a.href = url; a.download = 'routine-log.csv'
-      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
-    },
+    exportCsv() { download('routine-log.csv', sessionsCsv(coreRef.current.sessions)) },
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [commit])
 
-  return { logFile, logSupported: logFileSupported(), core, now, view, setView, ready, sheet, openSheet: (s: { editId?: string }) => setSheet(s), closeSheet: () => setSheet(null), demo, template, workMs: workMs(), breakMs: breakMs(), current: currentItem(core.plan), actions }
+  return { logFile, logSupported: logFileSupported(), core, now, view, setView, ready, sheet, openSheet: (s: { editId?: string }) => setSheet(s), closeSheet: () => setSheet(null), demo, routine, workMs: workMs(), breakMs: breakMs(), current: currentItem(core.plan), actions }
 }

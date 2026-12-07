@@ -10,5 +10,5 @@ export type Timer = {
   title: string
 }
 export type Session = { date: string; start: string; end: string; minutes: number; task: string }
-export type RoutineRow = { days: number[]; start: string; end: string; planned: number; title: string }
+export type RoutineRow = { id: string; days: number[]; start: string; end: string; planned: number; title: string }
 export type Core = { plan: Plan; timer: Timer | null; sessions: Session[] }

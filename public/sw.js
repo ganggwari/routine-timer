@@ -1,7 +1,7 @@
 // 루틴 타이머 서비스워커
 // - 앱 파일(해시가 붙은 assets/*)은 캐시 우선: 한 번 받으면 오프라인에서도 열림
 // - index.html(화면)과 routine.csv(내 루틴)는 네트워크 우선: 업데이트와 루틴 수정이 바로 반영됨, 오프라인이면 캐시 사용
-const CACHE = 'routine-timer-v1'
+const CACHE = 'routine-timer-v2'
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './favicon.svg']
 
 self.addEventListener('install', (e) => {

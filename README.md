@@ -6,6 +6,6 @@
     npm run dev       # 개발 서버
     npm run build     # dist/ 생성
 
-- 요일별 기본 루틴: `public/routine.csv` 수정 → 앱 기록 화면의 "루틴 파일 다시 불러오기"
-- 데모 속도(작업 10초/휴식 5초): 앱 기록 화면 설정에서 켜고 끌 수 있음
+- 요일별 루틴은 앱의 "기록 · 설정 → 요일별 루틴"에서 편집합니다 (앱 안에 저장).
+- `public/routine.csv`는 처음 실행할 때만 쓰이는 기본 루틴입니다. 이미 앱에 저장된 루틴은 덮어쓰지 않아요.
 - 배포: main 브랜치에 push하면 `.github/workflows/deploy.yml`이 GitHub Pages에 자동 배포

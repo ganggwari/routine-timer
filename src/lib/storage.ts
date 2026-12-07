@@ -3,6 +3,7 @@ export const K = {
   timer: 'routine.timer',
   plan: 'routine.plan',
   imp: 'routine.import',
+  routine: 'routine.template',
   demo: 'routine.demo',
 } as const
 

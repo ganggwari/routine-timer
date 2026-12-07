@@ -64,7 +64,7 @@ export function parseRoutine(text: string): RoutineRow[] {
     const end = /^\d{1,2}:\d{2}$/.test(c[2] || '') ? c[2].padStart(5, '0') : ''
     let planned = parseInt(c[3], 10)
     if (!planned) planned = start && end && toMin(end) > toMin(start) ? Math.max(1, Math.floor((toMin(end) - toMin(start)) / 60)) : 1
-    rows.push({ days, start, end, planned: Math.min(20, planned), title })
+    rows.push({ id: uid(), days, start, end, planned: Math.min(20, planned), title })
   })
   return rows
 }
@@ -105,4 +105,21 @@ export function reflowTimes(oldItems: Item[], newItems: Item[]): [Item[], boolea
     return next
   })
   return [out, clamped]
+}
+
+/** 요일 목록 → 읽기 쉬운 이름 (평일, 주말, 월·수·금 …) */
+export function daysLabel(days: number[]) {
+  const d = [...days].sort((a, b) => a - b)
+  const eq = (x: number[]) => d.length === x.length && x.every((v, i) => v === d[i])
+  if (eq([0, 1, 2, 3, 4, 5, 6])) return '매일'
+  if (eq([1, 2, 3, 4, 5])) return '평일'
+  if (eq([0, 6])) return '주말'
+  return [...d].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((i) => DAYS[i]).join('·')
+}
+
+/** 루틴 → CSV 텍스트 (백업용) */
+export function routineCsv(rows: RoutineRow[]) {
+  const q = (v: string) => '"' + v.replace(/"/g, '""') + '"'
+  const tok = (days: number[]) => { const l = daysLabel(days); return l.includes('·') ? l.replace(/·/g, '') : l }
+  return '\uFEFF' + ['요일,시작,종료,세션,할 일'].concat(rows.map((r) => [tok(r.days), r.start, r.end, r.planned, q(r.title)].join(','))).join('\r\n') + '\r\n'
 }
