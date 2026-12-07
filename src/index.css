@@ -29,58 +29,51 @@
 }
 
 /*
-  팔레트 (Color Hunt): #FAFAFA 화이트 · #E1EEFF 연한 하늘 · #C2CFD8 회청 · #543A3A 진갈색
-  대기 = 화이트 바탕 / 작업 중 = 진갈색 바탕(밝은 글자) / 휴식 = 연한 하늘 바탕.
-  시트·다이얼로그는 항상 `.surface-light`(화이트)로 고정.
+  팔레트 (Icy Sorbet): #FC6790 수박 핑크 · #C7DDC5 민트 · #C0DFEC 연한 하늘 · 글자색은 진한 베리 #4A1028
+  대기 = 얼음 흰색 바탕 + 민트 수초 / 작업 중 = 핑크 바탕 + 수조 / 휴식 = 민트 바탕.
+  시트·다이얼로그는 항상 `.surface-light`(대기 팔레트)로 고정.
 */
 :root,
 .idle,
 .surface-light {
   --radius: 0.75rem;
-  --background: #FAFAFA;
-  --foreground: #543A3A;
-  --card: #E1EEFF;
-  --card-foreground: #543A3A;
-  --popover: #3A2727;
-  --popover-foreground: #FAFAFA;
-  --primary: #543A3A;
-  --primary-foreground: #FAFAFA;
-  --secondary: #C2CFD8;
-  --secondary-foreground: #543A3A;
-  --muted: #EDF2F6;
-  --muted-foreground: #7A6666;
-  --accent: #E1EEFF;
-  --accent-foreground: #543A3A;
+  --background: #F6FBFD;
+  --foreground: #4A1028;
+  --card: #C0DFEC;
+  --card-foreground: #4A1028;
+  --popover: #4A1028;
+  --popover-foreground: #F6FBFD;
+  --primary: #FC6790;
+  --primary-foreground: #4A1028;
+  --secondary: #C7DDC5;
+  --secondary-foreground: #4A1028;
+  --muted: #E6F1F6;
+  --muted-foreground: #7A4A5C;
+  --accent: #C0DFEC;
+  --accent-foreground: #4A1028;
   --destructive: #B42318;
-  --border: rgb(84 58 58 / 0.18);
-  --input: rgb(84 58 58 / 0.35);
-  --ring: #543A3A;
+  --border: rgb(74 16 40 / 0.18);
+  --input: rgb(74 16 40 / 0.35);
+  --ring: #4A1028;
 }
-.work {
-  --background: #543A3A;
-  --foreground: #FAFAFA;
-  --card: rgb(250 250 250 / 0.12);
-  --card-foreground: #FAFAFA;
-  --primary: #E1EEFF;
-  --primary-foreground: #543A3A;
-  --secondary: #C2CFD8;
-  --muted: rgb(250 250 250 / 0.12);
-  --muted-foreground: #C2CFD8;
-  --accent: rgb(250 250 250 / 0.14);
-  --accent-foreground: #FAFAFA;
-  --border: rgb(250 250 250 / 0.25);
-  --input: rgb(250 250 250 / 0.4);
-  --ring: #E1EEFF;
-}
+/* 작업 중·휴식 중은 화면 전체가 물: 물고기가 배경 위를 헤엄친다 */
+.work,
 .break {
-  --background: #E1EEFF;
-  --foreground: #543A3A;
-  --card: rgb(255 255 255 / 0.65);
+  --background: #C0DFEC;
+  --foreground: #4A1028;
+  --card: rgb(255 255 255 / 0.5);
+  --card-foreground: #4A1028;
+  --primary: #FC6790;
+  --primary-foreground: #4A1028;
+  --secondary: rgb(255 255 255 / 0.6);
+  --secondary-foreground: #4A1028;
   --muted: rgb(255 255 255 / 0.5);
-  --muted-foreground: #6E5A5A;
-  --accent: rgb(255 255 255 / 0.55);
-  --border: rgb(84 58 58 / 0.2);
-  --input: rgb(84 58 58 / 0.36);
+  --muted-foreground: #5E3347;
+  --accent: rgb(255 255 255 / 0.5);
+  --accent-foreground: #4A1028;
+  --border: rgb(74 16 40 / 0.2);
+  --input: rgb(74 16 40 / 0.36);
+  --ring: #4A1028;
 }
 .surface-light {
   color: var(--foreground);
@@ -95,4 +88,34 @@
     transition: background-color .4s, color .4s;
   }
   button { cursor: pointer; }
+}
+
+/* 수조: 물고기는 좌우로 천천히 오가며 방향을 바꾼다 */
+@keyframes swim {
+  0% { left: 2%; transform: scaleX(1); }
+  49.99% { left: var(--range, 80%); transform: scaleX(1); }
+  50% { left: var(--range, 80%); transform: scaleX(-1); }
+  99.99% { left: 2%; transform: scaleX(-1); }
+  100% { left: 2%; transform: scaleX(1); }
+}
+@keyframes bob {
+  0%, 100% { transform: translateY(-4px); }
+  50% { transform: translateY(4px); }
+}
+@keyframes pop {
+  0% { opacity: 0; scale: 0.2; }
+  100% { opacity: 1; scale: 1; }
+}
+@keyframes rise {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translateY(-120px); opacity: 0; }
+}
+.fish-swim { animation: swim var(--dur, 24s) ease-in-out var(--delay, 0s) infinite; }
+.fish-bob { animation: bob var(--bob, 3s) ease-in-out infinite, pop .8s ease-out backwards; }
+.bubble { animation: rise var(--dur, 7s) ease-in var(--delay, 0s) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .fish-swim, .fish-bob, .bubble { animation: none; }
+  .fish-swim { left: var(--still, 30%); }
+  .bubble { opacity: 0; }
 }

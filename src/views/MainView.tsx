@@ -3,6 +3,8 @@ import { Page } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Dots } from '@/components/Dots'
+import { Aquarium } from '@/components/Aquarium'
+import { FISH_PER_SESSION } from '@/lib/fish'
 import { currentItem, etaMs, isRunning, remaining } from '@/lib/engine'
 import { dateStr, hmStr, mmss } from '@/lib/routine'
 import { cn } from '@/lib/utils'
@@ -36,6 +38,10 @@ export function MainView({ app }: Props) {
   const status = !timer ? '대기' : (timer.mode === 'work' ? '작업 중' : '휴식 중') + (timer.paused ? ' (일시정지)' : '')
   const task = timer && timer.mode === 'work' ? timer.title : cur ? '다음: ' + cur.title : plan.items.length ? '오늘 일정 완료' : ''
 
+  // 수조: 작업을 시작하면 1마리, 이후 작업 시간을 5등분한 지점(50분이면 10분)마다 1마리씩 늘어 6마리가 된다. 휴식 중에는 그 세션의 6마리가 그대로 헤엄친다.
+  const fishCount = !timer ? 0 : timer.mode === 'break' ? FISH_PER_SESSION : Math.min(FISH_PER_SESSION, 1 + Math.max(0, Math.floor(((workMs - r) / workMs) * (FISH_PER_SESSION - 1))))
+  const canPick = !!app.pending && app.pending.expiresAt > now
+
   return (
     <Page>
       <header className="flex min-h-12 items-center justify-between">
@@ -46,7 +52,16 @@ export function MainView({ app }: Props) {
         </div>
       </header>
 
-      <section className="flex min-h-60 flex-1 flex-col items-center justify-center gap-3.5 text-center" aria-live="off">
+      {timer && <Aquarium count={fishCount} seed={timer.seed ?? timer.startedAt} />}
+
+      {canPick && (
+        <Button className="mt-3 h-12 w-full justify-between rounded-xl px-4 text-[15px]" variant="secondary" onClick={() => app.setPickOpen(true)}>
+          <span>새 물고기 {app.pending!.cands.length}종을 만났어요</span>
+          <span className="flex items-center gap-0.5 font-normal">고르기<ChevronRight className="size-4" /></span>
+        </Button>
+      )}
+
+      <section className="flex min-h-48 flex-1 flex-col items-center justify-center gap-3.5 text-center" aria-live="off">
         <span className="text-[84px] leading-none tracking-tighter tabular-nums">{mmss(r)}</span>
         <span className="min-h-6 px-2 text-[17px]">
           <span className={cn(!timer && 'text-muted-foreground')}>{status}</span>

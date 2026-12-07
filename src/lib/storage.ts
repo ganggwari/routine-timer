@@ -5,6 +5,8 @@ export const K = {
   imp: 'routine.import',
   routine: 'routine.template',
   demo: 'routine.demo',
+  dex: 'routine.dex',
+  pending: 'routine.pending',
 } as const
 
 export function load<T>(k: string, fallback: T): T {

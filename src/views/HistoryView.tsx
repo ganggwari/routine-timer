@@ -1,6 +1,8 @@
 import { useRef } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Download, RotateCcw, Upload } from 'lucide-react'
+import { FishArt } from '@/components/FishArt'
 import { Page } from '@/components/Page'
+import { SPECIES_TOTAL, speciesName } from '@/lib/fish'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -35,16 +37,29 @@ export function HistoryView({ app }: { app: ReturnType<typeof useApp> }) {
             {i > 0 && <Separator />}
             <div className="flex items-center gap-3.5 py-3.5">
               <span className="w-5 text-sm text-muted-foreground">{i + 1}</span>
-              <span>
+              <span className="min-w-0 flex-1">
                 <span className="text-[15px]">{s.task || '자유 세션'}</span>
                 <span className="block text-sm tabular-nums text-muted-foreground">{s.start}~{s.end}</span>
               </span>
+              {s.fish !== undefined && (
+                <span className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
+                  <span className="rounded-lg bg-[#C0DFEC] px-1.5 py-1"><FishArt s={s.fish} className="block w-10" /></span>{speciesName(s.fish)}
+                </span>
+              )}
             </div>
           </div>
         ))}
       </div>
 
       <Separator className="mt-4" />
+      <Button variant="ghost" className="h-auto w-full justify-between rounded-none px-0 py-4 text-left font-normal hover:bg-transparent" onClick={() => setView('dex')}>
+        <span>
+          <span className="block text-[15px]">물고기 도감</span>
+          <span className="block text-sm text-muted-foreground">{app.dex.length} / {SPECIES_TOTAL}종을 만났어요</span>
+        </span>
+        <ChevronRight className="size-5 text-muted-foreground" />
+      </Button>
+      <Separator />
       <Button variant="ghost" className="h-auto w-full justify-between rounded-none px-0 py-4 text-left font-normal hover:bg-transparent" onClick={() => setView('routine')}>
         <span>
           <span className="block text-[15px]">요일별 루틴</span>

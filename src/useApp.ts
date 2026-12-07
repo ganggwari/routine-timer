@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { advance, currentItem, isRunning, newWork } from '@/lib/engine'
 import { askNotifyPermission, notify, wake } from '@/lib/notify'
+import { newSpecies, speciesName, SPECIES_TOTAL } from '@/lib/fish'
 import { buildPlan, dateStr, parseRoutine, reflowTimes, routineCsv, SAMPLE_CSV, uid } from '@/lib/routine'
 import { hasPermission, loadLogHandle, logFileSupported, pickLogFile, sessionsCsv, writeLog, type LogHandle } from '@/lib/logfile'
 import { K, load, rawDel, rawGet, rawSet, save } from '@/lib/storage'
@@ -10,7 +11,9 @@ import type { Core, Item, Plan, RoutineRow, Session, Timer } from '@/lib/types'
 // true면 처음엔 데모 속도(작업 10초 / 휴식 5초). 기록 화면 설정에서 켜고 끌 수 있음
 const DEFAULT_DEMO = false
 
-export type View = 'main' | 'schedule' | 'history' | 'routine'
+export type View = 'main' | 'schedule' | 'history' | 'routine' | 'dex'
+/** 세션이 끝났을 때 새로 만난 종 후보. 쉬는 시간(expiresAt)이 지나면 사라진다 */
+export type Pending = { cands: number[]; expiresAt: number; ref: number }
 export type ItemData = { title: string; start: string; end: string; planned: number; days?: number[] }
 
 function download(name: string, text: string) {
@@ -56,6 +59,13 @@ export function useApp() {
     sessions: load<Session[]>(K.sessions, []),
   }))
   const coreRef = useRef(core)
+  // 도감(만난 종 번호들)과 지금 고를 수 있는 후보
+  const [dex, setDexState] = useState<number[]>(() => load<number[]>(K.dex, []))
+  const dexRef = useRef(dex)
+  const [pending, setPendingState] = useState<Pending | null>(() => load<Pending | null>(K.pending, null))
+  const pendingRef = useRef(pending)
+  const [pickOpen, setPickOpen] = useState(false)
+  const setPending = (p: Pending | null) => { pendingRef.current = p; setPendingState(p); save(K.pending, p) }
   const [now, setNow] = useState(Date.now())
   const [view, setView] = useState<View>('main')
   const [ready, setReady] = useState(false)
@@ -88,8 +98,18 @@ export function useApp() {
     let c = coreRef.current
     const today = dateStr(t)
     if (routineLoaded.current && c.plan.date !== today) c = { ...c, plan: buildPlan(routineRef.current, today, null) }
+    const before = coreRef.current.sessions.length
     const r = advance(c, t, workMs(), breakMs())
     c = r.core
+    // 세션이 끝났으면 이번에 새로 만난 종을 후보로 올린다 (연습 모드는 제외)
+    if (c.sessions.length > before && !demoRef.current) {
+      const ref = c.sessions.length - 1
+      const last = c.sessions[ref]
+      const cands = last.seed === undefined ? [] : newSpecies(last.seed, dexRef.current)
+      const expiresAt = (last.ts ?? t) + breakMs()
+      if (cands.length && expiresAt > t) { setPending({ cands, expiresAt, ref }); setPickOpen(true) }
+    }
+    if (pendingRef.current && pendingRef.current.expiresAt <= t) { setPending(null); setPickOpen(false) }
     if (c !== coreRef.current) commit(c)
     r.events.forEach(notify)
     setNow(t)
@@ -129,11 +149,12 @@ export function useApp() {
   }, [sync])
 
   // 화면 색: 대기/작업/휴식
-  const mode = core.timer ? core.timer.mode : 'idle'
+  // 타이머 상태에 따라 색이 바뀌는 건 메인 화면뿐, 나머지 화면은 항상 흰 바탕
+  const mode = view === 'main' && core.timer ? core.timer.mode : 'idle'
   useEffect(() => {
     document.documentElement.className = mode
     // 상단 상태바 색을 화면 색에 맞춤
-    const bg = { idle: '#FAFAFA', work: '#543A3A', break: '#E1EEFF' }[mode]
+    const bg = { idle: '#F6FBFD', work: '#C0DFEC', break: '#C0DFEC' }[mode]
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg)
   }, [mode])
 
@@ -231,9 +252,20 @@ export function useApp() {
       setLogFile({ name: h.name, ok })
       toast(ok ? `기록을 ${h.name} 파일에 저장해요` : '파일에 쓰지 못했어요. 다시 연결해 주세요')
     },
+    /** 후보 중 한 마리를 도감에 담는다. 고르지 않은 물고기는 사라진다 */
+    pickFish(sp: number) {
+      const p = pendingRef.current
+      if (!p || !p.cands.includes(sp)) return
+      const next = [...dexRef.current, sp]
+      dexRef.current = next; setDexState(next); save(K.dex, next)
+      const c = coreRef.current
+      commit({ ...c, sessions: c.sessions.map((x, i) => (i === p.ref ? { ...x, fish: sp } : x)) })
+      setPending(null); setPickOpen(false)
+      toast(`도감에 담았어요 · ${speciesName(sp)} (${next.length}/${SPECIES_TOTAL})`)
+    },
     exportCsv() { download('routine-log.csv', sessionsCsv(coreRef.current.sessions)) },
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [commit])
 
-  return { logFile, logSupported: logFileSupported(), core, now, view, setView, ready, sheet, openSheet: (s: { editId?: string }) => setSheet(s), closeSheet: () => setSheet(null), demo, routine, workMs: workMs(), breakMs: breakMs(), current: currentItem(core.plan), actions }
+  return { logFile, logSupported: logFileSupported(), core, now, view, setView, ready, sheet, openSheet: (s: { editId?: string }) => setSheet(s), closeSheet: () => setSheet(null), demo, routine, workMs: workMs(), breakMs: breakMs(), dex, pending, pickOpen, setPickOpen, current: currentItem(core.plan), actions }
 }

@@ -1,9 +1,10 @@
 import type { Session } from './types'
+import { speciesName } from './fish'
 
 /** 세션 기록 → CSV 텍스트 (엑셀에서 한글이 안 깨지도록 BOM 포함) */
 export function sessionsCsv(sessions: Session[]) {
   const q = (v: string) => '"' + String(v).replace(/"/g, '""') + '"'
-  const rows = ['date,start,end,minutes,task'].concat(sessions.map((s) => [s.date, s.start, s.end, s.minutes, q(s.task || '')].join(',')))
+  const rows = ['date,start,end,minutes,task,fish'].concat(sessions.map((s) => [s.date, s.start, s.end, s.minutes, q(s.task || ''), q(s.fish === undefined ? '' : speciesName(s.fish))].join(',')))
   return '﻿' + rows.join('\r\n')
 }
 

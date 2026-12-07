@@ -6,9 +6,10 @@ export type Timer = {
   paused: boolean
   remainMs: number | null
   startedAt: number
+  seed?: number
   itemId: string | null
   title: string
 }
-export type Session = { date: string; start: string; end: string; minutes: number; task: string }
+export type Session = { date: string; start: string; end: string; minutes: number; task: string; seed?: number; ts?: number; fish?: number }
 export type RoutineRow = { id: string; days: number[]; start: string; end: string; planned: number; title: string }
 export type Core = { plan: Plan; timer: Timer | null; sessions: Session[] }

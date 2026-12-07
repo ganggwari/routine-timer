@@ -7,7 +7,7 @@ export const isRunning = (t: Timer | null): t is Timer => !!t && !t.paused
 
 export function newWork(plan: Plan, at: number, workMs: number): Timer {
   const it = currentItem(plan)
-  return { mode: 'work', endAt: at + workMs, paused: false, remainMs: null, startedAt: at, itemId: it ? it.id : null, title: it ? it.title : '자유 세션' }
+  return { mode: 'work', endAt: at + workMs, paused: false, remainMs: null, startedAt: at, seed: at, itemId: it ? it.id : null, title: it ? it.title : '자유 세션' }
 }
 
 /**
@@ -25,9 +25,9 @@ export function advance(core: Core, now: number, workMs: number, breakMs: number
     if (timer.mode === 'work') {
       const id = timer.itemId
       plan = { ...plan, items: plan.items.map((i) => (i.id === id ? { ...i, done: i.done + 1 } : i)) }
-      sessions = [...sessions, { date: dateStr(t), start: hmStr(timer.startedAt), end: hmStr(t), minutes: Math.max(1, Math.round(workMs / 60000)), task: timer.title }]
+      sessions = [...sessions, { date: dateStr(t), start: hmStr(timer.startedAt), end: hmStr(t), minutes: Math.max(1, Math.round(workMs / 60000)), task: timer.title, seed: timer.seed ?? timer.startedAt, ts: t }]
       if (remaining(plan) > 0) {
-        timer = { mode: 'break', endAt: t + breakMs, paused: false, remainMs: null, startedAt: t, itemId: null, title: '' }
+        timer = { mode: 'break', endAt: t + breakMs, paused: false, remainMs: null, startedAt: t, seed: timer.seed ?? timer.startedAt, itemId: null, title: '' }
         if (fresh) events.push('세션 끝! 잠깐 쉬세요.')
       } else {
         timer = null
