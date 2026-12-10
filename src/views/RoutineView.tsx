@@ -6,10 +6,8 @@ import { Page } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { DAYS, daysLabel } from '@/lib/routine'
+import { DAYS, daysLabel, WEEK } from '@/lib/routine'
 import type { useApp } from '@/useApp'
-
-const ORDER = [1, 2, 3, 4, 5, 6, 0] // 월 ~ 일
 
 /** 요일별 루틴: 매주 반복되는 일정을 앱에 저장해 두는 화면 */
 export function RoutineView({ app }: { app: ReturnType<typeof useApp> }) {
@@ -33,7 +31,7 @@ export function RoutineView({ app }: { app: ReturnType<typeof useApp> }) {
 
       <Tabs value={String(day)} onValueChange={(v) => setDay(Number(v))} className="mt-1">
         <TabsList className="h-11 w-full">
-          {ORDER.map((d) => (
+          {WEEK.map((d) => (
             <TabsTrigger key={d} value={String(d)} className="text-[15px]">{DAYS[d]}</TabsTrigger>
           ))}
         </TabsList>

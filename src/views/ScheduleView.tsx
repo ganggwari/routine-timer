@@ -6,17 +6,22 @@ import { useDrag } from '@use-gesture/react'
 import { useRef, useState } from 'react'
 import { ChevronLeft, GripVertical, Plus } from 'lucide-react'
 import { Page } from '@/components/Page'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Dots } from '@/components/Dots'
-import { currentItem } from '@/lib/engine'
+import { StateTag } from '@/components/StateTag'
+import { currentItem, itemState } from '@/lib/engine'
 import { cn } from '@/lib/utils'
 import type { Item } from '@/lib/types'
 import type { useApp } from '@/useApp'
 
 const OPEN = 88 // 삭제 버튼 너비(px)
 
-function Row({ item, isCur, app, open, onOpen }: { item: Item; isCur: boolean; app: ReturnType<typeof useApp>; open: boolean; onOpen: (id: string | null) => void }) {
+function Row({ item, isCur, app, open, onOpen, onDelete }: { item: Item; isCur: boolean; app: ReturnType<typeof useApp>; open: boolean; onOpen: (id: string | null) => void; onDelete: (item: Item) => void }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id })
   const done = item.done >= item.planned
   const [dx, setDx] = useState<number | null>(null) // 밀고 있는 동안의 위치
@@ -50,7 +55,7 @@ function Row({ item, isCur, app, open, onOpen }: { item: Item; isCur: boolean; a
         style={{ width: OPEN }}
         tabIndex={open ? 0 : -1}
         aria-hidden={!open}
-        onClick={() => { onOpen(null); app.actions.removeItem(item.id) }}
+        onClick={() => { onOpen(null); onDelete(item) }}
       >
         삭제
       </Button>
@@ -77,7 +82,7 @@ function Row({ item, isCur, app, open, onOpen }: { item: Item; isCur: boolean; a
           onClick={() => { if (moved.current) return; if (open) { onOpen(null); return } app.openSheet({ editId: item.id }) }}
         >
           <span>
-            <span className={cn('block text-[15px]', done && 'text-muted-foreground')}>{item.title}{isCur ? ' · 지금' : ''}</span>
+            <span className={cn('block text-[15px]', done && 'text-muted-foreground')}>{item.title}{isCur ? ' · 지금' : ''}{itemState(item, app.now) === 'late' && <StateTag kind="late" />}</span>
             <span className="block text-sm tabular-nums text-muted-foreground">{item.start ? `${item.start}~${item.end}` : '시간 없음'}</span>
           </span>
           <Dots item={item} timer={app.core.timer} />
@@ -90,8 +95,11 @@ function Row({ item, isCur, app, open, onOpen }: { item: Item; isCur: boolean; a
 export function ScheduleView({ app }: { app: ReturnType<typeof useApp> }) {
   const { core, actions, setView } = app
   const items = core.plan.items
-  const cur = currentItem(core.plan)
+  const cur = currentItem(core.plan, app.now)
+  // 메인과 같은 기준: 작업 중이면 지금 하고 있는 일정, 아니면 다음에 할 일정
+  const focusId = core.timer?.mode === 'work' && core.timer.itemId ? core.timer.itemId : cur?.id
   const [openId, setOpenId] = useState<string | null>(null)
+  const [del, setDel] = useState<Item | null>(null)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { distance: 4 } }),
@@ -118,12 +126,24 @@ export function ScheduleView({ app }: { app: ReturnType<typeof useApp> }) {
             {items.map((it, idx) => (
               <div key={it.id}>
                 {idx > 0 && <Separator />}
-                <Row item={it} isCur={cur?.id === it.id} app={app} open={openId === it.id} onOpen={setOpenId} />
+                <Row item={it} isCur={focusId === it.id} app={app} open={openId === it.id} onOpen={setOpenId} onDelete={setDel} />
               </div>
             ))}
           </div>
         </SortableContext>
       </DndContext>
+      <AlertDialog open={!!del} onOpenChange={(o) => { if (!o) setDel(null) }}>
+        <AlertDialogContent className="surface-light">
+          <AlertDialogHeader>
+            <AlertDialogTitle>이 일정을 삭제할까요?</AlertDialogTitle>
+            <AlertDialogDescription className="text-sm">‘{del?.title}’을(를) 오늘 스케줄에서 지워요. 끝낸 세션 기록은 남아요.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>취소</AlertDialogCancel>
+            <AlertDialogAction onClick={() => del && actions.removeItem(del.id)}>삭제</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   )
 }

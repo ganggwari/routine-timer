@@ -1,6 +1,8 @@
 import type { Item, Plan, RoutineRow } from './types'
 
 export const DAYS = ['일', '월', '화', '수', '목', '금', '토']
+/** 화면에 보여 줄 요일 순서: 월 ~ 일 */
+export const WEEK = [1, 2, 3, 4, 5, 6, 0]
 
 export const SAMPLE_CSV = `요일,시작,종료,세션,할 일
 평일,09:00,10:00,1,아침 루틴 정리
@@ -20,6 +22,11 @@ export const dateStr = (t: number) => { const d = new Date(t); return `${d.getFu
 export const hmStr = (t: number) => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}` }
 export const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}` }
 export const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m }
+export const fromMin = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`
+/** "15:30" → "오후 3:30" */
+export const ampm = (hm: string) => { const m = toMin(hm); return `${m < 720 ? '오전' : '오후'} ${Math.floor(m / 60) % 12 || 12}:${pad(m % 60)}` }
+/** 세션 1개 = 1시간(작업 50분 + 휴식 10분). 자정을 넘으면 23:59 */
+export const endOf = (start: string, sessions: number) => fromMin(Math.min(toMin(start) + sessions * 60, 1439))
 export const uid = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
 
 function parseDays(raw: string): number[] {
@@ -69,6 +76,10 @@ export function parseRoutine(text: string): RoutineRow[] {
   return rows
 }
 
+/** 시작 시각 순 정렬(시간 없는 일정은 맨 아래, 같은 시각끼리는 원래 순서 유지) */
+export const byStart = <T extends { start: string }>(items: T[]) =>
+  [...items].sort((a, b) => (a.start ? toMin(a.start) : 1e4) - (b.start ? toMin(b.start) : 1e4))
+
 export function buildPlan(template: RoutineRow[], date: string, prev: Plan | null): Plan {
   const dow = new Date(date + 'T00:00:00').getDay()
   const items: Item[] = template
@@ -77,7 +88,7 @@ export function buildPlan(template: RoutineRow[], date: string, prev: Plan | nul
       const old = prev?.items.find((i) => i.title === r.title)
       return { id: uid(), title: r.title, start: r.start, end: r.end, planned: r.planned, done: old ? Math.min(old.done, r.planned) : 0 }
     })
-  return { date, items }
+  return { date, items: byStart(items) }
 }
 
 /**
@@ -99,7 +110,7 @@ export function reflowTimes(oldItems: Item[], newItems: Item[]): [Item[], boolea
     let e = t + dur
     if (e > 1439) { e = 1439; clamped = true }
     const st = Math.min(t, 1438)
-    const next = { ...it, start: `${pad(Math.floor(st / 60))}:${pad(st % 60)}`, end: `${pad(Math.floor(e / 60))}:${pad(e % 60)}` }
+    const next = { ...it, start: fromMin(st), end: fromMin(e) }
     t = e + (gaps[k] || 0)
     k++
     return next

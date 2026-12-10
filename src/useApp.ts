@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { advance, currentItem, isRunning, newWork } from '@/lib/engine'
+import { advance, isRunning, newWork } from '@/lib/engine'
 import { askNotifyPermission, notify, wake } from '@/lib/notify'
 import { newSpecies, speciesName, SPECIES_TOTAL } from '@/lib/fish'
-import { buildPlan, dateStr, parseRoutine, reflowTimes, routineCsv, SAMPLE_CSV, uid } from '@/lib/routine'
+import { buildPlan, byStart, dateStr, parseRoutine, reflowTimes, routineCsv, SAMPLE_CSV, uid } from '@/lib/routine'
 import { hasPermission, loadLogHandle, logFileSupported, pickLogFile, sessionsCsv, writeLog, type LogHandle } from '@/lib/logfile'
 import { K, load, rawDel, rawGet, rawSet, save } from '@/lib/storage'
 import type { Core, Item, Plan, RoutineRow, Session, Timer } from '@/lib/types'
@@ -66,7 +66,7 @@ export function useApp() {
   const pendingRef = useRef(pending)
   const [pickOpen, setPickOpen] = useState(false)
   const setPending = (p: Pending | null) => { pendingRef.current = p; setPendingState(p); save(K.pending, p) }
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(Date.now)
   const [view, setView] = useState<View>('main')
   const [ready, setReady] = useState(false)
   const logRef = useRef<LogHandle | null>(null)
@@ -154,7 +154,7 @@ export function useApp() {
   useEffect(() => {
     document.documentElement.className = mode
     // 상단 상태바 색을 화면 색에 맞춤
-    const bg = { idle: '#F6FBFD', work: '#C0DFEC', break: '#C0DFEC' }[mode]
+    const bg = { idle: '#F6FBFD', work: '#F6FBFD', break: '#E3EFE2' }[mode]
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg)
   }, [mode])
 
@@ -187,18 +187,17 @@ export function useApp() {
     },
     reset() { withCore((c) => ({ ...c, timer: null })); void wake(false) },
     saveItem(data: ItemData, editId?: string) {
-      if (editId) setPlanItems((items) => items.map((i) => (i.id === editId ? { ...i, ...data, planned: Math.max(data.planned, i.done) } : i)))
-      else setPlanItems((items) => [...items, { id: uid(), done: 0, ...data }])
+      if (editId) setPlanItems((items) => byStart(items.map((i) => (i.id === editId ? { ...i, ...data, planned: Math.max(data.planned, i.done) } : i))))
+      else setPlanItems((items) => byStart([...items, { id: uid(), done: 0, ...data }]))
     },
+    /** 메인에서 일정을 눌러 '다음에 할 일'로 지정 (다시 누르면 해제) */
+    pickNext(id: string) {
+      withCore((c) => ({ ...c, plan: { ...c.plan, nextId: c.plan.nextId === id ? undefined : id } }))
+    },
+    // 삭제는 확인 창을 거친 뒤에만 불린다 (ItemSheet, ScheduleView)
     removeItem(id: string) {
-      const items = coreRef.current.plan.items
-      const index = items.findIndex((i) => i.id === id)
-      if (index < 0) return
-      const gone = items[index]
       setPlanItems((arr) => arr.filter((i) => i.id !== id))
-      toast('일정을 삭제했어요', {
-        action: { label: '되돌리기', onClick: () => setPlanItems((arr) => { const c = arr.slice(); c.splice(Math.min(index, c.length), 0, gone); return c }) },
-      })
+      toast('일정을 삭제했어요')
     },
     /** 드래그로 순서 바꾸기: 일정 길이는 두고 시간을 새 순서대로 다시 맞춘다 */
     reorder(from: number, to: number) {
@@ -222,7 +221,6 @@ export function useApp() {
       setRoutine(routineRef.current.filter((r) => r.id !== id))
       toastRoutine('루틴에서 지웠어요')
     },
-    applyRoutineToday() { applyToday() },
     async resetRoutine() {
       rawDel(K.imp)
       const rows = await seedRoutine()
@@ -267,5 +265,5 @@ export function useApp() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [commit])
 
-  return { logFile, logSupported: logFileSupported(), core, now, view, setView, ready, sheet, openSheet: (s: { editId?: string }) => setSheet(s), closeSheet: () => setSheet(null), demo, routine, workMs: workMs(), breakMs: breakMs(), dex, pending, pickOpen, setPickOpen, current: currentItem(core.plan), actions }
+  return { logFile, logSupported: logFileSupported(), core, now, view, setView, ready, sheet, openSheet: (s: { editId?: string }) => setSheet(s), closeSheet: () => setSheet(null), demo, routine, workMs: workMs(), breakMs: breakMs(), dex, pending, pickOpen, setPickOpen, actions }
 }

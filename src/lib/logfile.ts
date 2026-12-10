@@ -3,19 +3,19 @@ import { speciesName } from './fish'
 
 /** 세션 기록 → CSV 텍스트 (엑셀에서 한글이 안 깨지도록 BOM 포함) */
 export function sessionsCsv(sessions: Session[]) {
-  const q = (v: string) => '"' + String(v).replace(/"/g, '""') + '"'
+  const q = (v: string) => '"' + v.replace(/"/g, '""') + '"'
   const rows = ['date,start,end,minutes,task,fish'].concat(sessions.map((s) => [s.date, s.start, s.end, s.minutes, q(s.task || ''), q(s.fish === undefined ? '' : speciesName(s.fish))].join(',')))
   return '﻿' + rows.join('\r\n')
 }
 
 // ---- 기록 파일 자동 저장 (File System Access API: Chrome·Edge 데스크톱/안드로이드)
-type Handle = {
+export type LogHandle = {
   name: string
   queryPermission(o: { mode: 'readwrite' }): Promise<PermissionState>
   requestPermission(o: { mode: 'readwrite' }): Promise<PermissionState>
   createWritable(): Promise<{ write(d: string): Promise<void>; close(): Promise<void> }>
 }
-type Picker = (o: unknown) => Promise<Handle>
+type Picker = (o: unknown) => Promise<LogHandle>
 
 export const logFileSupported = () => 'showSaveFilePicker' in window
 
@@ -36,10 +36,10 @@ function idb<T>(run: (s: IDBObjectStore) => IDBRequest<T>, mode: IDBTransactionM
   })
 }
 
-export const loadLogHandle = () => idb<Handle>((s) => s.get('logHandle'), 'readonly')
-export const saveLogHandle = (h: Handle) => idb((s) => s.put(h, 'logHandle'), 'readwrite')
+export const loadLogHandle = () => idb<LogHandle>((s) => s.get('logHandle'), 'readonly')
+const saveLogHandle = (h: LogHandle) => idb((s) => s.put(h, 'logHandle'), 'readwrite')
 
-export async function pickLogFile(): Promise<Handle | null> {
+export async function pickLogFile(): Promise<LogHandle | null> {
   try {
     const h = await (window as unknown as { showSaveFilePicker: Picker }).showSaveFilePicker({
       suggestedName: 'routine-log.csv',
@@ -50,14 +50,14 @@ export async function pickLogFile(): Promise<Handle | null> {
   } catch { return null } // 취소
 }
 
-export async function hasPermission(h: Handle, ask = false) {
+export async function hasPermission(h: LogHandle, ask = false) {
   try {
     if ((await h.queryPermission({ mode: 'readwrite' })) === 'granted') return true
     return ask && (await h.requestPermission({ mode: 'readwrite' })) === 'granted'
   } catch { return false }
 }
 
-export async function writeLog(h: Handle, sessions: Session[]) {
+export async function writeLog(h: LogHandle, sessions: Session[]) {
   try {
     const w = await h.createWritable()
     await w.write(sessionsCsv(sessions))
@@ -65,4 +65,3 @@ export async function writeLog(h: Handle, sessions: Session[]) {
     return true
   } catch { return false }
 }
-export type LogHandle = Handle

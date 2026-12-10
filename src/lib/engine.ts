@@ -1,12 +1,30 @@
-import { dateStr, hmStr } from './routine'
-import type { Core, Plan, Timer } from './types'
+import { dateStr, hmStr, toMin } from './routine'
+import type { Core, Item, Plan, Timer } from './types'
 
-export const currentItem = (plan: Plan) => plan.items.find((i) => i.done < i.planned) ?? null
+export type ItemState = 'done' | 'now' | 'late' | 'soon' | 'free'
+const dayMin = (t: number) => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes() }
+
+/** 지금 시각 기준 일정 상태. 지연 = 종료 시각이 지났는데 세션이 남음 */
+export function itemState(it: Item, at: number): ItemState {
+  if (it.done >= it.planned) return 'done'
+  if (!it.start || !it.end) return 'free'
+  const m = dayMin(at)
+  return m >= toMin(it.end) ? 'late' : m >= toMin(it.start) ? 'now' : 'soon'
+}
+
+/** 다음에 할 일정: 직접 고른 것 → 지금 시간대 → 지연(이른 것부터) → 예정(가까운 것부터) → 시간 없음 */
+export function currentItem(plan: Plan, at: number): Item | null {
+  const open = plan.items.filter((i) => i.done < i.planned)
+  const picked = open.find((i) => i.id === plan.nextId)
+  if (picked) return picked
+  const byStart = (s: ItemState) => open.filter((i) => itemState(i, at) === s).sort((a, b) => toMin(a.start) - toMin(b.start))[0]
+  return byStart('now') ?? byStart('late') ?? byStart('soon') ?? open[0] ?? null
+}
 export const remaining = (plan: Plan) => plan.items.reduce((n, i) => n + Math.max(0, i.planned - i.done), 0)
 export const isRunning = (t: Timer | null): t is Timer => !!t && !t.paused
 
 export function newWork(plan: Plan, at: number, workMs: number): Timer {
-  const it = currentItem(plan)
+  const it = currentItem(plan, at)
   return { mode: 'work', endAt: at + workMs, paused: false, remainMs: null, startedAt: at, seed: at, itemId: it ? it.id : null, title: it ? it.title : '자유 세션' }
 }
 
@@ -17,9 +35,7 @@ export function newWork(plan: Plan, at: number, workMs: number): Timer {
 export function advance(core: Core, now: number, workMs: number, breakMs: number) {
   let { plan, timer, sessions } = core
   const events: string[] = []
-  let changed = false
   while (isRunning(timer) && timer.endAt <= now) {
-    changed = true
     const t = timer.endAt
     const fresh = now - t < 5000
     if (timer.mode === 'work') {
@@ -38,7 +54,8 @@ export function advance(core: Core, now: number, workMs: number, breakMs: number
       events.push('휴식 끝. 다음 세션: ' + timer.title)
     } else timer = null
   }
-  return { core: changed ? { plan, timer, sessions } : core, events, changed }
+  // 루프를 한 번이라도 돌면 timer 가 바뀐다
+  return { core: timer === core.timer ? core : { plan, timer, sessions }, events }
 }
 
 /** 지금 일정이 다 끝나는 예상 시각까지의 ms */

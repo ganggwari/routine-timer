@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { FishArt } from '@/components/FishArt'
+import { cn } from '@/lib/utils'
 import { FISH_PER_SESSION, rng, sessionFish } from '@/lib/fish'
 
 const LANES = [8, 56, 32, 62, 20, 44]
@@ -14,12 +15,41 @@ function makeFish(seed: number) {
   })
 }
 
-/** count 마리가 헤엄치는 수조. 수조 안에서만 움직이고 글자는 올리지 않는다. */
-export function Aquarium({ count, seed }: { count: number; seed: number }) {
+/** 바닥의 민트 수초. 대기 중에도 수조 자리를 지켜서 시작할 때 화면이 밀리지 않게 한다 */
+function Plants() {
+  return (
+    <svg viewBox="0 0 390 96" preserveAspectRatio="xMidYMax slice" className="absolute inset-x-0 bottom-0 h-24 w-full" aria-hidden="true">
+      <g fill="none" stroke="#7FAE86" strokeLinecap="round" strokeWidth="7">
+        <g className="weed" style={{ '--sway': '7s' } as React.CSSProperties}>
+          <path d="M40 96 C 30 74, 50 58, 38 30" />
+          <path d="M50 96 C 58 76, 46 62, 56 44" opacity=".7" />
+          <path d="M32 96 C 24 84, 34 72, 26 60" opacity=".7" />
+        </g>
+        <g className="weed" style={{ '--sway': '9s' } as React.CSSProperties}>
+          <path d="M206 96 C 200 86, 212 78, 205 66" opacity=".7" />
+        </g>
+        <g className="weed" style={{ '--sway': '8s' } as React.CSSProperties}>
+          <path d="M338 96 C 348 72, 328 56, 342 22" />
+          <path d="M328 96 C 320 78, 334 66, 324 50" opacity=".7" />
+          <path d="M350 96 C 358 84, 348 74, 356 62" opacity=".7" />
+        </g>
+      </g>
+    </svg>
+  )
+}
+
+/** count 마리가 헤엄치는 수조. 수조 안에서만 움직이고 글자는 올리지 않는다. count 가 0 이면 caption 을 보여 준다 */
+export function Aquarium({ count, seed, caption }: { count: number; seed: number; caption?: string }) {
   const fish = useMemo(() => makeFish(seed), [seed])
   const n = Math.min(count, FISH_PER_SESSION)
   return (
-    <div className="relative -mx-5 h-[36dvh] min-h-44 shrink-0 overflow-hidden" role="img" aria-label={`수조: 물고기 ${n}마리`}>
+    <div
+      className={cn('relative -mx-5 h-[36dvh] min-h-44 shrink-0 overflow-hidden transition-colors duration-500', n ? 'bg-[#C0DFEC]' : 'bg-[#C0DFEC]/40')}
+      role="img"
+      aria-label={n ? `수조: 물고기 ${n}마리` : `빈 수조${caption ? `. ${caption}` : ''}`}
+    >
+      <Plants />
+      {!n && caption && <p className="absolute inset-x-0 top-[42%] text-center text-[15px] text-muted-foreground">{caption}</p>}
       <span className="bubble absolute bottom-2 left-[18%] size-2 rounded-full bg-white/80" style={{ '--dur': '8s', '--delay': '0s' } as React.CSSProperties} />
       <span className="bubble absolute bottom-2 left-[52%] size-1.5 rounded-full bg-white/80" style={{ '--dur': '6s', '--delay': '-3s' } as React.CSSProperties} />
       <span className="bubble absolute bottom-2 left-[83%] size-2.5 rounded-full bg-white/80" style={{ '--dur': '9s', '--delay': '-5s' } as React.CSSProperties} />

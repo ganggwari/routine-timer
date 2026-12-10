@@ -30,7 +30,7 @@
 
 /*
   팔레트 (Icy Sorbet): #FC6790 수박 핑크 · #C7DDC5 민트 · #C0DFEC 연한 하늘 · 글자색은 진한 베리 #4A1028
-  대기 = 얼음 흰색 바탕 + 민트 수초 / 작업 중 = 핑크 바탕 + 수조 / 휴식 = 민트 바탕.
+  수조 물은 항상 하늘색(민트 물고기가 묻히지 않게). 바탕: 대기·작업 = 얼음 흰색 / 휴식 = 연민트.
   시트·다이얼로그는 항상 `.surface-light`(대기 팔레트)로 고정.
 */
 :root,
@@ -56,24 +56,14 @@
   --input: rgb(74 16 40 / 0.35);
   --ring: #4A1028;
 }
-/* 작업 중·휴식 중은 화면 전체가 물: 물고기가 배경 위를 헤엄친다 */
-.work,
+/* 휴식 중: 조작 영역(바탕)만 연민트. 작업 중은 :root 팔레트 그대로 */
 .break {
-  --background: #C0DFEC;
-  --foreground: #4A1028;
-  --card: rgb(255 255 255 / 0.5);
-  --card-foreground: #4A1028;
-  --primary: #FC6790;
-  --primary-foreground: #4A1028;
+  --background: #E3EFE2;
+  --card: rgb(255 255 255 / 0.6);
   --secondary: rgb(255 255 255 / 0.6);
-  --secondary-foreground: #4A1028;
   --muted: rgb(255 255 255 / 0.5);
   --muted-foreground: #5E3347;
   --accent: rgb(255 255 255 / 0.5);
-  --accent-foreground: #4A1028;
-  --border: rgb(74 16 40 / 0.2);
-  --input: rgb(74 16 40 / 0.36);
-  --ring: #4A1028;
 }
 .surface-light {
   color: var(--foreground);
@@ -114,8 +104,13 @@
 .fish-swim { animation: swim var(--dur, 24s) ease-in-out var(--delay, 0s) infinite; }
 .fish-bob { animation: bob var(--bob, 3s) ease-in-out infinite, pop .8s ease-out backwards; }
 .bubble { animation: rise var(--dur, 7s) ease-in var(--delay, 0s) infinite; }
+@keyframes sway {
+  0%, 100% { rotate: -4deg; }
+  50% { rotate: 4deg; }
+}
+.weed { transform-box: fill-box; transform-origin: 50% 100%; animation: sway var(--sway, 8s) ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .fish-swim, .fish-bob, .bubble { animation: none; }
+  .fish-swim, .fish-bob, .bubble, .weed { animation: none; }
   .fish-swim { left: var(--still, 30%); }
   .bubble { opacity: 0; }
 }
