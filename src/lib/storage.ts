@@ -7,6 +7,7 @@ export const K = {
   demo: 'routine.demo',
   dex: 'routine.dex',
   pending: 'routine.pending',
+  autoNext: 'routine.autonext',
 } as const
 
 export function load<T>(k: string, fallback: T): T {

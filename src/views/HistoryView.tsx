@@ -16,7 +16,7 @@ import { dateStr } from '@/lib/routine'
 import type { useApp } from '@/useApp'
 
 export function HistoryView({ app }: { app: ReturnType<typeof useApp> }) {
-  const { core, demo, actions, setView, now, logFile, logSupported } = app
+  const { core, demo, autoNext, actions, setView, now, logFile, logSupported } = app
   const fileRef = useRef<HTMLInputElement>(null)
   const today = dateStr(now)
   const todays = core.sessions.filter((s) => s.date === today)
@@ -67,6 +67,14 @@ export function HistoryView({ app }: { app: ReturnType<typeof useApp> }) {
         </span>
         <ChevronRight className="size-5 text-muted-foreground" />
       </Button>
+      <Separator />
+      <div className="flex min-h-[72px] items-center justify-between gap-3 px-3 py-3">
+        <Label htmlFor="auto-next" className="flex-col items-start gap-1 font-normal">
+          <span className="text-[15px] leading-snug">휴식이 끝나면 다음 세션 자동 시작</span>
+          <span className="text-sm leading-snug text-muted-foreground">끄면 알림만 오고, 시작은 직접 눌러요</span>
+        </Label>
+        <Switch id="auto-next" checked={autoNext} onCheckedChange={actions.setAutoNext} />
+      </div>
       <Separator />
 
       <Collapsible className="mt-2">

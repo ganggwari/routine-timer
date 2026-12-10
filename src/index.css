@@ -109,6 +109,7 @@
   50% { rotate: 4deg; }
 }
 .weed { transform-box: fill-box; transform-origin: 50% 100%; animation: sway var(--sway, 8s) ease-in-out infinite; }
+.tank-paused :is(.fish-swim, .fish-bob, .bubble, .weed) { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .fish-swim, .fish-bob, .bubble, .weed { animation: none; }
   .fish-swim { left: var(--still, 30%); }

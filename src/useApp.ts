@@ -23,6 +23,7 @@ function download(name: string, text: string) {
 }
 
 const readDemo = () => { const v = rawGet(K.demo); return v === null ? DEFAULT_DEMO : v === '1' }
+const readAutoNext = () => rawGet(K.autoNext) !== '0' // 기본은 켜짐
 
 /** 처음 한 번만: 기본 루틴(배포된 routine.csv, 없으면 내장 샘플)을 앱에 저장해 둔다 */
 async function seedRoutine(): Promise<RoutineRow[]> {
@@ -43,6 +44,9 @@ export function useApp() {
   demoRef.current = demo
   const workMs = () => (demoRef.current ? 10 : 50 * 60) * 1000
   const breakMs = () => (demoRef.current ? 5 : 10 * 60) * 1000
+  // 휴식이 끝나면 다음 세션을 자동으로 시작할지
+  const [autoNext, setAutoNextState] = useState(readAutoNext)
+  const autoNextRef = useRef(autoNext)
 
   // 요일별 루틴: 앱 안에 저장 (편집은 '요일별 루틴' 화면에서)
   const [routine, setRoutineState] = useState<RoutineRow[]>(() => load<RoutineRow[]>(K.routine, []))
@@ -67,7 +71,10 @@ export function useApp() {
   const [pickOpen, setPickOpen] = useState(false)
   const setPending = (p: Pending | null) => { pendingRef.current = p; setPendingState(p); save(K.pending, p) }
   const [now, setNow] = useState(Date.now)
-  const [view, setView] = useState<View>('main')
+  const [view, setViewState] = useState<View>('main')
+  // 도감은 메인·기록 두 곳에서 열리니, 뒤로 가기는 온 곳으로
+  const [back, setBack] = useState<View>('main')
+  const setView = (v: View) => { setBack(view); setViewState(v) }
   const [ready, setReady] = useState(false)
   const logRef = useRef<LogHandle | null>(null)
   const [logFile, setLogFile] = useState<{ name: string; ok: boolean } | null>(null)
@@ -99,7 +106,7 @@ export function useApp() {
     const today = dateStr(t)
     if (routineLoaded.current && c.plan.date !== today) c = { ...c, plan: buildPlan(routineRef.current, today, null) }
     const before = coreRef.current.sessions.length
-    const r = advance(c, t, workMs(), breakMs())
+    const r = advance(c, t, workMs(), breakMs(), autoNextRef.current)
     c = r.core
     // 세션이 끝났으면 이번에 새로 만난 종을 후보로 올린다 (연습 모드는 제외)
     if (c.sessions.length > before && !demoRef.current) {
@@ -109,7 +116,10 @@ export function useApp() {
       const expiresAt = (last.ts ?? t) + breakMs()
       if (cands.length && expiresAt > t) { setPending({ cands, expiresAt, ref }); setPickOpen(true) }
     }
-    if (pendingRef.current && pendingRef.current.expiresAt <= t) { setPending(null); setPickOpen(false) }
+    if (pendingRef.current && pendingRef.current.expiresAt <= t) {
+      toast(pendingRef.current.cands.length > 1 ? '고르지 않은 물고기들이 떠났어요' : '물고기가 떠났어요')
+      setPending(null); setPickOpen(false)
+    }
     if (c !== coreRef.current) commit(c)
     r.events.forEach(notify)
     setNow(t)
@@ -234,6 +244,9 @@ export function useApp() {
       toast(`루틴 ${rows.length}개를 불러왔어요`)
     },
     exportRoutine() { download('routine.csv', routineCsv(routineRef.current)) },
+    setAutoNext(on: boolean) {
+      rawSet(K.autoNext, on ? '1' : '0'); autoNextRef.current = on; setAutoNextState(on)
+    },
     setDemo(on: boolean) {
       rawSet(K.demo, on ? '1' : '0'); demoRef.current = on; setDemoState(on)
       toast(on ? '데모 속도로 바꿨어요' : '실제 속도(50분·10분)로 바꿨어요')
@@ -265,5 +278,5 @@ export function useApp() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [commit])
 
-  return { logFile, logSupported: logFileSupported(), core, now, view, setView, ready, sheet, openSheet: (s: { editId?: string }) => setSheet(s), closeSheet: () => setSheet(null), demo, routine, workMs: workMs(), breakMs: breakMs(), dex, pending, pickOpen, setPickOpen, actions }
+  return { logFile, logSupported: logFileSupported(), core, now, view, setView, back, ready, sheet, openSheet: (s: { editId?: string }) => setSheet(s), closeSheet: () => setSheet(null), demo, autoNext, routine, workMs: workMs(), breakMs: breakMs(), dex, pending, pickOpen, setPickOpen, actions }
 }

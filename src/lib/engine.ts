@@ -32,7 +32,7 @@ export function newWork(plan: Plan, at: number, workMs: number): Timer {
  * 시간이 지난 만큼 타이머를 앞으로 돌린다. 앱을 닫아 둔 동안 끝난 작업 세션도 기록한다.
  * 휴식이 이미 끝난 채로 다시 열었다면 자동으로 다음 세션을 시작하지 않고 대기 상태가 된다.
  */
-export function advance(core: Core, now: number, workMs: number, breakMs: number) {
+export function advance(core: Core, now: number, workMs: number, breakMs: number, autoNext = true) {
   let { plan, timer, sessions } = core
   const events: string[] = []
   while (isRunning(timer) && timer.endAt <= now) {
@@ -49,10 +49,14 @@ export function advance(core: Core, now: number, workMs: number, breakMs: number
         timer = null
         if (fresh) events.push('오늘 일정을 모두 끝냈어요!')
       }
-    } else if (fresh && remaining(plan) > 0) {
+    } else if (fresh && remaining(plan) > 0 && autoNext) {
       timer = newWork(plan, t, workMs)
       events.push('휴식 끝. 다음 세션: ' + timer.title)
-    } else timer = null
+    } else {
+      // 자동 시작을 껐거나 휴식이 이미 끝난 뒤에 열었다면 대기. 사용자가 시작을 누른다
+      if (fresh && remaining(plan) > 0) events.push('휴식 끝! 준비되면 시작을 눌러 주세요.')
+      timer = null
+    }
   }
   // 루프를 한 번이라도 돌면 timer 가 바뀐다
   return { core: timer === core.timer ? core : { plan, timer, sessions }, events }

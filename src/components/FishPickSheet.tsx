@@ -4,11 +4,12 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { FishArt } from '@/components/FishArt'
 import { speciesLabel, SPECIES_TOTAL } from '@/lib/fish'
 import { cn } from '@/lib/utils'
+import { mmss } from '@/lib/routine'
 import type { useApp } from '@/useApp'
 
 /** 세션이 끝났을 때 새로 만난 종 중 한 마리를 도감에 담는 시트. 안 고르면 쉬는 시간이 끝날 때 사라진다. */
 export function FishPickSheet({ app }: { app: ReturnType<typeof useApp> }) {
-  const { pending, pickOpen, setPickOpen, dex, actions } = app
+  const { pending, pickOpen, setPickOpen, dex, actions, now } = app
   const open = pickOpen && !!pending
   const [sel, setSel] = useState<number | null>(null)
   useEffect(() => { if (!open) setSel(null) }, [open])
@@ -19,6 +20,7 @@ export function FishPickSheet({ app }: { app: ReturnType<typeof useApp> }) {
           <SheetTitle className="text-lg font-medium">새 물고기를 만났어요</SheetTitle>
           <SheetDescription className="text-sm break-keep">
             {pending && pending.cands.length > 1 ? '한 마리만 도감에 담을 수 있어요. 고르지 않은 물고기는 쉬는 시간이 끝나면 떠나요.' : '쉬는 시간이 끝나기 전에 담지 않으면 떠나요.'}
+            {pending && <> <span className="font-medium text-foreground tabular-nums">{mmss(pending.expiresAt - now)}</span> 남았어요.</>}
           </SheetDescription>
         </SheetHeader>
         <div className="mt-4 grid grid-cols-3 gap-2.5">

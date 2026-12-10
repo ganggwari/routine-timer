@@ -6,7 +6,7 @@ export function Dots({ item, timer }: { item: Item; timer: Timer | null }) {
   const total = Math.max(item.planned, item.done)
   const live = !!timer && timer.mode === 'work' && timer.itemId === item.id
   return (
-    <span className="flex max-w-[150px] flex-wrap items-center justify-end gap-1.5" aria-label={`세션 ${item.done}/${total}`}>
+    <span className="flex max-w-[150px] flex-wrap items-center justify-end gap-1.5" role="img" aria-label={`세션 ${total}개${item.done ? ` 중 ${item.done}개 끝냄` : ''}${live ? ', 진행 중' : ''}`}>
       {Array.from({ length: total }, (_, n) => (
         <span
           key={n}

@@ -7,12 +7,12 @@ import type { useApp } from '@/useApp'
 
 /** 물고기 도감: 만난 종은 색이 있고, 못 만난 종은 실루엣 */
 export function DexView({ app }: { app: ReturnType<typeof useApp> }) {
-  const { dex, setView } = app
+  const { dex, setView, back } = app
   return (
     <Page>
       <header className="-ml-2.5 flex min-h-12 items-center justify-between">
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon-lg" aria-label="뒤로" onClick={() => setView('history')}><ChevronLeft className="size-5" /></Button>
+          <Button variant="ghost" size="icon-lg" aria-label="뒤로" onClick={() => setView(back === 'main' ? 'main' : 'history')}><ChevronLeft className="size-5" /></Button>
           <h1 className="text-[17px] font-medium">물고기 도감</h1>
         </div>
         <span className="text-[15px] tabular-nums text-muted-foreground">{dex.length} / {SPECIES_TOTAL}</span>
