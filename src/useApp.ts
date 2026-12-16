@@ -24,6 +24,10 @@ function download(name: string, text: string) {
 
 const readDemo = () => { const v = rawGet(K.demo); return v === null ? DEFAULT_DEMO : v === '1' }
 const readAutoNext = () => rawGet(K.autoNext) !== '0' // 기본은 켜짐
+/** 작업·휴식 시간(분) 프리셋. 일정 계산은 이것과 무관하게 1세션=1시간 */
+export const PACES = ['25-5', '45-15', '50-10'] as const
+export type Pace = (typeof PACES)[number]
+const readPace = (): Pace => { const v = rawGet(K.pace); return (PACES as readonly string[]).includes(v ?? '') ? (v as Pace) : '50-10' }
 
 /** 처음 한 번만: 기본 루틴(배포된 routine.csv, 없으면 내장 샘플)을 앱에 저장해 둔다 */
 async function seedRoutine(): Promise<RoutineRow[]> {
@@ -38,12 +42,16 @@ async function seedRoutine(): Promise<RoutineRow[]> {
   return parseRoutine(text ?? SAMPLE_CSV)
 }
 
+let notifyWarned = false
+
 export function useApp() {
   const [demo, setDemoState] = useState(readDemo)
   const demoRef = useRef(demo)
   demoRef.current = demo
-  const workMs = () => (demoRef.current ? 10 : 50 * 60) * 1000
-  const breakMs = () => (demoRef.current ? 5 : 10 * 60) * 1000
+  const [pace, setPaceState] = useState(readPace)
+  const paceRef = useRef(pace)
+  const workMs = () => (demoRef.current ? 10 : Number(paceRef.current.split('-')[0]) * 60) * 1000
+  const breakMs = () => (demoRef.current ? 5 : Number(paceRef.current.split('-')[1]) * 60) * 1000
   // 휴식이 끝나면 다음 세션을 자동으로 시작할지
   const [autoNext, setAutoNextState] = useState(readAutoNext)
   const autoNextRef = useRef(autoNext)
@@ -159,12 +167,12 @@ export function useApp() {
   }, [sync])
 
   // 화면 색: 대기/작업/휴식
-  // 타이머 상태에 따라 색이 바뀌는 건 메인 화면뿐, 나머지 화면은 항상 흰 바탕
+  // 타이머 상태에 따라 색이 바뀌는 건 메인 화면뿐, 나머지 화면은 항상 크림 종이
   const mode = view === 'main' && core.timer ? core.timer.mode : 'idle'
   useEffect(() => {
     document.documentElement.className = mode
     // 상단 상태바 색을 화면 색에 맞춤
-    const bg = { idle: '#F6FBFD', work: '#F6FBFD', break: '#E3EFE2' }[mode]
+    const bg = { idle: '#F6EFE4', work: '#F6EFE4', break: '#E2EBD9' }[mode]
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg)
   }, [mode])
 
@@ -177,9 +185,16 @@ export function useApp() {
   const toastRoutine = (msg: string) =>
     toast(msg + ' · 내일부터 적용돼요', { action: { label: '오늘에도 적용', onClick: () => { applyToday(); toast('오늘 스케줄에 반영했어요') } } })
 
+  // 알림이 꺼져 있으면 앱을 연 동안 한 번만 알려 준다
+  const warnNotifyOff = () => {
+    if (notifyWarned) return
+    notifyWarned = true
+    toast('알림이 꺼져 있어요. 세션이 끝나면 소리로만 알려요', { description: '브라우저 설정에서 이 사이트의 알림을 허용해 주세요.', duration: 8000 })
+  }
+
   const actions = useMemo(() => ({
     start() {
-      askNotifyPermission()
+      askNotifyPermission(warnNotifyOff)
       const c = coreRef.current
       const t = Date.now()
       let timer = c.timer
@@ -196,6 +211,13 @@ export function useApp() {
       void wake(false)
     },
     reset() { withCore((c) => ({ ...c, timer: null })); void wake(false) },
+    /** 휴식을 지금 끝낸다. 다음은 휴식이 저절로 끝났을 때와 같다(자동 시작 설정을 따름) */
+    skipBreak() {
+      const c = coreRef.current
+      if (c.timer?.mode !== 'break') return
+      coreRef.current = { ...c, timer: { ...c.timer, endAt: Date.now(), paused: false, remainMs: null } }
+      sync()
+    },
     saveItem(data: ItemData, editId?: string) {
       if (editId) setPlanItems((items) => byStart(items.map((i) => (i.id === editId ? { ...i, ...data, planned: Math.max(data.planned, i.done) } : i))))
       else setPlanItems((items) => byStart([...items, { id: uid(), done: 0, ...data }]))
@@ -244,6 +266,9 @@ export function useApp() {
       toast(`루틴 ${rows.length}개를 불러왔어요`)
     },
     exportRoutine() { download('routine.csv', routineCsv(routineRef.current)) },
+    setPace(v: Pace) {
+      rawSet(K.pace, v); paceRef.current = v; setPaceState(v)
+    },
     setAutoNext(on: boolean) {
       rawSet(K.autoNext, on ? '1' : '0'); autoNextRef.current = on; setAutoNextState(on)
     },
@@ -278,5 +303,5 @@ export function useApp() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [commit])
 
-  return { logFile, logSupported: logFileSupported(), core, now, view, setView, back, ready, sheet, openSheet: (s: { editId?: string }) => setSheet(s), closeSheet: () => setSheet(null), demo, autoNext, routine, workMs: workMs(), breakMs: breakMs(), dex, pending, pickOpen, setPickOpen, actions }
+  return { logFile, logSupported: logFileSupported(), core, now, view, setView, back, ready, sheet, openSheet: (s: { editId?: string }) => setSheet(s), closeSheet: () => setSheet(null), demo, autoNext, pace, routine, workMs: workMs(), breakMs: breakMs(), dex, pending, pickOpen, setPickOpen, actions }
 }

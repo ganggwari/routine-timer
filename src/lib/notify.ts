@@ -24,9 +24,12 @@ export function notify(text: string) {
   } catch { /* noop */ }
 }
 
-export function askNotifyPermission() {
+/** 권한이 없으면 물어본다. 거부됐으면(이미 또는 방금) onDenied를 부른다 */
+export function askNotifyPermission(onDenied: () => void) {
   try {
-    if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission()
+    if (!('Notification' in window)) return
+    if (Notification.permission === 'denied') onDenied()
+    else if (Notification.permission === 'default') void Notification.requestPermission().then((p) => p === 'denied' && onDenied())
   } catch { /* noop */ }
 }
 

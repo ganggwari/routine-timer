@@ -8,6 +8,8 @@ export const K = {
   dex: 'routine.dex',
   pending: 'routine.pending',
   autoNext: 'routine.autonext',
+  pace: 'routine.pace',
+  onboarded: 'routine.onboarded',
 } as const
 
 export function load<T>(k: string, fallback: T): T {

@@ -32,7 +32,7 @@ export function FishPickSheet({ app }: { app: ReturnType<typeof useApp> }) {
                 type="button"
                 aria-pressed={sel === s}
                 onClick={() => setSel(s)}
-                className={cn('flex flex-col items-center rounded-xl bg-[#C0DFEC] px-1 pt-4 pb-3 outline-2 outline-offset-0 transition', sel === s ? 'outline outline-foreground' : 'outline-transparent')}
+                className={cn('flex flex-col items-center rounded-xl water px-1 pt-4 pb-3 outline-2 outline-offset-0 transition', sel === s ? 'outline outline-foreground' : 'outline-transparent')}
               >
                 <FishArt s={s} className="block w-[72px]" />
                 <span className="mt-2 min-h-5 text-sm text-muted-foreground">{l1}</span>

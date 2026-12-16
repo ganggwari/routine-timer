@@ -12,11 +12,12 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { dateStr } from '@/lib/routine'
-import type { useApp } from '@/useApp'
+import { PACES, type Pace, type useApp } from '@/useApp'
 
 export function HistoryView({ app }: { app: ReturnType<typeof useApp> }) {
-  const { core, demo, autoNext, actions, setView, now, logFile, logSupported } = app
+  const { core, demo, autoNext, pace, actions, setView, now, logFile, logSupported } = app
   const fileRef = useRef<HTMLInputElement>(null)
   const today = dateStr(now)
   const todays = core.sessions.filter((s) => s.date === today)
@@ -43,7 +44,7 @@ export function HistoryView({ app }: { app: ReturnType<typeof useApp> }) {
               </span>
               {s.fish !== undefined && (
                 <span className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
-                  <span className="rounded-lg bg-[#C0DFEC] px-1.5 py-1"><FishArt s={s.fish} className="block w-10" /></span>{speciesName(s.fish)}
+                  <span className="rounded-lg water px-1.5 py-1"><FishArt s={s.fish} className="block w-10" /></span>{speciesName(s.fish)}
                 </span>
               )}
             </div>
@@ -74,6 +75,17 @@ export function HistoryView({ app }: { app: ReturnType<typeof useApp> }) {
           <span className="text-sm leading-snug text-muted-foreground">끄면 알림만 오고, 시작은 직접 눌러요</span>
         </Label>
         <Switch id="auto-next" checked={autoNext} onCheckedChange={actions.setAutoNext} />
+      </div>
+      <Separator />
+      <div className="flex flex-col gap-2.5 px-3 py-3">
+        <span id="pace-label" className="text-[15px] leading-snug">집중 · 휴식 시간</span>
+        <ToggleGroup type="single" variant="outline" spacing={1} value={pace} onValueChange={(v) => { if (v) actions.setPace(v as Pace) }} className="w-full" aria-labelledby="pace-label">
+          {PACES.map((p) => {
+            const [w, b] = p.split('-')
+            return <ToggleGroupItem key={p} value={p} aria-label={`집중 ${w}분, 휴식 ${b}분`} className="h-11 flex-1 text-sm tabular-nums data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">{w}분 · {b}분</ToggleGroupItem>
+          })}
+        </ToggleGroup>
+        <span className="text-sm leading-snug text-muted-foreground">다음 세션부터 적용돼요</span>
       </div>
       <Separator />
 

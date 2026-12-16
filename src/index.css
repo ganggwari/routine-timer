@@ -1,9 +1,9 @@
-@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+@import "@fontsource/gowun-dodum";
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @theme inline {
-  --font-sans: 'Pretendard Variable', Pretendard, 'Noto Sans KR', -apple-system, 'Segoe UI', system-ui, sans-serif;
+  --font-sans: 'Gowun Dodum', 'Noto Sans KR', -apple-system, 'Segoe UI', system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -29,41 +29,42 @@
 }
 
 /*
-  팔레트 (Icy Sorbet): #FC6790 수박 핑크 · #C7DDC5 민트 · #C0DFEC 연한 하늘 · 글자색은 진한 베리 #4A1028
-  수조 물은 항상 하늘색(민트 물고기가 묻히지 않게). 바탕: 대기·작업 = 얼음 흰색 / 휴식 = 연민트.
+  팔레트 (색연필 도화지): 크림 종이 #F6EFE4 · 연필 갈색 #55412F · 분홍 #E88FA3 · 민트 #A9CDB0 · 하늘 물 #8FBFD8
+  수조 물은 항상 하늘색(민트 물고기가 묻히지 않게). 바탕: 대기·작업 = 크림 종이 / 휴식 = 연민트.
+  손그림 느낌은 수조·물고기·주요 버튼 테두리에만. 글자는 고운돋움으로 정돈되게.
   시트·다이얼로그는 항상 `.surface-light`(대기 팔레트)로 고정.
 */
 :root,
 .idle,
 .surface-light {
   --radius: 0.75rem;
-  --background: #F6FBFD;
-  --foreground: #4A1028;
-  --card: #C0DFEC;
-  --card-foreground: #4A1028;
-  --popover: #4A1028;
-  --popover-foreground: #F6FBFD;
-  --primary: #FC6790;
-  --primary-foreground: #4A1028;
-  --secondary: #C7DDC5;
-  --secondary-foreground: #4A1028;
-  --muted: #E6F1F6;
-  --muted-foreground: #7A4A5C;
-  --accent: #C0DFEC;
-  --accent-foreground: #4A1028;
+  --background: #F6EFE4;
+  --foreground: #55412F;
+  --card: #EDE0CC;
+  --card-foreground: #55412F;
+  --popover: #55412F;
+  --popover-foreground: #F6EFE4;
+  --primary: #E88FA3;
+  --primary-foreground: #3F2F23;
+  --secondary: #A9CDB0;
+  --secondary-foreground: #3F2F23;
+  --muted: #EDE4D6;
+  --muted-foreground: #7A6553;
+  --accent: #EDE0CC;
+  --accent-foreground: #55412F;
   --destructive: #B42318;
-  --border: rgb(74 16 40 / 0.18);
-  --input: rgb(74 16 40 / 0.35);
-  --ring: #4A1028;
+  --border: rgb(85 65 47 / 0.2);
+  --input: rgb(85 65 47 / 0.38);
+  --ring: #55412F;
 }
 /* 휴식 중: 조작 영역(바탕)만 연민트. 작업 중은 :root 팔레트 그대로 */
 .break {
-  --background: #E3EFE2;
-  --card: rgb(255 255 255 / 0.6);
-  --secondary: rgb(255 255 255 / 0.6);
-  --muted: rgb(255 255 255 / 0.5);
-  --muted-foreground: #5E3347;
-  --accent: rgb(255 255 255 / 0.5);
+  --background: #E2EBD9;
+  --card: rgb(255 255 255 / 0.5);
+  --secondary: rgb(255 255 255 / 0.55);
+  --muted: rgb(255 255 255 / 0.45);
+  --muted-foreground: #5F5444;
+  --accent: rgb(255 255 255 / 0.45);
 }
 .surface-light {
   color: var(--foreground);
@@ -75,9 +76,28 @@
   html, body, #root { min-height: 100dvh; }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    /* 종이 결: 한 번만 그려지는 정적 노이즈 */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .3 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     transition: background-color .4s, color .4s;
   }
   button { cursor: pointer; }
+  ::selection { background: rgb(232 143 163 / 0.35); color: var(--foreground); }
+}
+
+/* 색연필로 사선을 그어 칠한 하늘색 물. 수조·도감 카드에 쓴다 */
+.water {
+  background-color: rgb(192 223 236 / 0.55);
+  background-image: repeating-linear-gradient(-30deg, rgb(143 191 216 / 0.75) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(40deg, rgb(169 210 228 / 0.35) 0 1.2px, transparent 1.2px 7px);
+}
+/* 빈 수조: 같은 하늘색을 옅게. 크림 바탕과 섞여 회색이 되지 않게 채도는 유지 */
+.water-faint { background-color: rgb(205 230 242 / 0.55); background-image: repeating-linear-gradient(-30deg, rgb(143 191 216 / 0.45) 0 2px, transparent 2px 6px); }
+/* 연필로 그은 테두리. 부모가 relative 여야 한다 */
+.pencil-edge { position: relative; }
+.pencil-edge::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  border: 1.75px solid var(--foreground); border-radius: inherit; opacity: .75;
+  filter: url(#pencil-edge);
 }
 
 /* 수조: 물고기는 좌우로 천천히 오가며 방향을 바꾼다 */

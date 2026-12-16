@@ -27,7 +27,7 @@ export function DexView({ app }: { app: ReturnType<typeof useApp> }) {
                 const got = dex.includes(s)
                 const [l1, l2] = speciesLabel(s)
                 return (
-                  <div key={s} className={got ? 'flex flex-col items-center rounded-xl bg-[#C0DFEC] px-1 pt-4 pb-3' : 'flex flex-col items-center rounded-xl bg-muted px-1 pt-4 pb-3'}>
+                  <div key={s} className={got ? 'flex flex-col items-center rounded-xl water px-1 pt-4 pb-3' : 'flex flex-col items-center rounded-xl bg-muted px-1 pt-4 pb-3'}>
                     <FishArt s={s} sil={!got} className="block w-[72px]" />
                     <span className="mt-2 min-h-5 text-sm text-muted-foreground">{got ? l1 : '???'}</span>
                     <span className="text-[15px]">{got ? l2 : ' '}</span>

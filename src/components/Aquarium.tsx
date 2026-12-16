@@ -14,11 +14,12 @@ function makeFish(species: number[], seed: number) {
   })
 }
 
-/** 바닥의 민트 수초. 대기 중에도 수조 자리를 지켜서 시작할 때 화면이 밀리지 않게 한다 */
+/** 바닥의 모래와 수초(색연필). 대기 중에도 수조 자리를 지켜서 시작할 때 화면이 밀리지 않게 한다 */
 function Plants() {
   return (
     <svg viewBox="0 0 390 96" preserveAspectRatio="xMidYMax slice" className="absolute inset-x-0 bottom-0 h-24 w-full" aria-hidden="true">
-      <g fill="none" stroke="#7FAE86" strokeLinecap="round" strokeWidth="7">
+      <path d="M0 80 C 90 70, 200 92, 390 76 L390 96 L0 96 Z" fill="#E2C79C" opacity=".85" filter="url(#pencil-grain)" />
+      <g fill="none" stroke="#6F9C6A" strokeLinecap="round" strokeWidth="6" filter="url(#pencil-wob)">
         <g className="weed" style={{ '--sway': '7s' } as React.CSSProperties}>
           <path d="M40 96 C 30 74, 50 58, 38 30" />
           <path d="M50 96 C 58 76, 46 62, 56 44" opacity=".7" />
@@ -50,15 +51,15 @@ export function Aquarium({ count, seed, caption, species, paused }: { count: num
   return (
     <div
       // 일시정지면 물고기·거품·수초가 그 자리에 멈춘다
-      className={cn('relative -mx-5 h-[36dvh] min-h-44 shrink-0 overflow-hidden transition-colors duration-500', n ? 'bg-[#C0DFEC]' : 'bg-[#C0DFEC]/40', paused && 'tank-paused')}
+      className={cn('pencil-edge relative h-[36dvh] min-h-44 shrink-0 overflow-hidden rounded-[28px]', n ? 'water' : 'water-faint', paused && 'tank-paused')}
       role="img"
       aria-label={`${n ? `수조: 물고기 ${n}마리` : '빈 수조'}${caption ? `. ${caption}` : ''}`}
     >
       <Plants />
       {caption && <p className={cn('absolute inset-x-0 px-5 text-center text-[15px] text-muted-foreground', n ? 'top-3' : 'top-[42%]')}>{caption}</p>}
-      <span className="bubble absolute bottom-2 left-[18%] size-2 rounded-full bg-white/80" style={{ '--dur': '8s', '--delay': '0s' } as React.CSSProperties} />
-      <span className="bubble absolute bottom-2 left-[52%] size-1.5 rounded-full bg-white/80" style={{ '--dur': '6s', '--delay': '-3s' } as React.CSSProperties} />
-      <span className="bubble absolute bottom-2 left-[83%] size-2.5 rounded-full bg-white/80" style={{ '--dur': '9s', '--delay': '-5s' } as React.CSSProperties} />
+      <span className="bubble absolute bottom-2 left-[18%] size-2 rounded-full border border-[#55412F]/50 bg-white/40" style={{ '--dur': '8s', '--delay': '0s' } as React.CSSProperties} />
+      <span className="bubble absolute bottom-2 left-[52%] size-1.5 rounded-full border border-[#55412F]/50 bg-white/40" style={{ '--dur': '6s', '--delay': '-3s' } as React.CSSProperties} />
+      <span className="bubble absolute bottom-2 left-[83%] size-2.5 rounded-full border border-[#55412F]/50 bg-white/40" style={{ '--dur': '9s', '--delay': '-5s' } as React.CSSProperties} />
       {fish.slice(0, n).map((f, i) => (
         <div
           key={i}
